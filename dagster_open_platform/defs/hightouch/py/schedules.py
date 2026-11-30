@@ -6,15 +6,15 @@ from dagster.components import definitions
 # for more real time insights. All other assets will be synced via the daily dbt run.
 hightouch_syncs_job = dg.define_asset_job(
     name="hourly_hightouch_syncs_job",
+    # Salesforce syncs are paused while the salesforce_prefect staging models still null out
+    # fields they write back. The whole schedule is paused below.
     selection=dg.AssetSelection.assets(
-        "hightouch_sync_salesforce_account",
-        "hightouch_sync_salesforce_opportunity",
         "hightouch_sync_hubspot_company",
         "hightouch_sync_hubspot_organization",
     ).upstream()
     & (
         dg.AssetSelection.groups(
-            "fivetran_salesforce", "fivetran_hubspot", "stripe_pipeline"
+            "fivetran_salesforce_prefect", "fivetran_hubspot", "stripe_pipeline"
         ).downstream()
         | dg.AssetSelection.from_string(
             'key:"sling/*/*organizations" or key:"sling/*/users"'
@@ -58,4 +58,6 @@ def hourly_hightouch_syncs_schedule(context):
 
 @definitions
 def defs() -> dg.Definitions:
-    return dg.Definitions(schedules=[hourly_hightouch_syncs_schedule])
+    # Paused until the salesforce_prefect migration is complete: the HubSpot syncs read
+    # Salesforce-derived models (stg_salesforce__accounts, dim_organizations).
+    return dg.Definitions()

@@ -3,14 +3,14 @@ from dagster.components import definitions
 from dagster_snowflake import SnowflakeResource
 
 
-@asset_check(asset=["fivetran", "salesforce", "account"])
+@asset_check(asset=["fivetran", "salesforce_prefect", "account"])
 def account_has_valid_org_id(snowflake: SnowflakeResource) -> AssetCheckResult:
     with snowflake.get_connection() as conn:
         cur = conn.cursor()
         cur.execute("""
-            select organization_id_c as org_id
-            from fivetran.salesforce.account
-            where organization_id_c not regexp '\\\\d+' and not is_deleted
+            select prefect_cloud_account_id_c as org_id
+            from fivetran.salesforce_prefect.account
+            where prefect_cloud_account_id_c not regexp '\\\\d+' and not is_deleted and record_source_org_name_c = 'Dagster'
         """)
         result = cur.fetch_pandas_all()
     return AssetCheckResult(

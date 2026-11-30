@@ -1,7 +1,8 @@
 type: dagster_open_platform.lib.ScheduleComponent
 attributes:
   name: hightouch_syncs_schedule
-  target: group:hightouch_syncs and not (key:hightouch_sync_hubspot_company or key:hightouch_sync_hubspot_organization)
+  # Salesforce syncs (kind:salesforce) are paused until the salesforce_prefect migration is complete.
+  target: group:hightouch_syncs and not (key:hightouch_sync_hubspot_company or key:hightouch_sync_hubspot_organization or kind:salesforce)
   tags:
     team: devrel
   cron: 0 3 * * *
