@@ -57748,11 +57748,12 @@
             
                 select
                     mqs.snapshot_date,
-                    'PLACEHOLDER_' || mqs.owner_name || '_' || mqs.snapshot_date || '_' || mqs.quota_quarter as opportunity_id,
+                    -- keyed on owner_id: owner_name is null when a quota owner has no matching Salesforce user
+                    'PLACEHOLDER_' || mqs.owner_id || '_' || mqs.snapshot_date || '_' || mqs.quota_quarter as opportunity_id,
                     null as account_id,
                     null as contact_id,
                     mqs.owner_id,
-                    'Data Completeness Placeholder for ' || mqs.owner_name || ' ' || mqs.quota_quarter as opportunity_name,
+                    'Data Completeness Placeholder for ' || coalesce(mqs.owner_name, mqs.owner_id) || ' ' || mqs.quota_quarter as opportunity_name,
                     'Placeholder row to ensure sales rep appears in daily snapshots for quota tracking' as description,
                     'Discovery' as stage_name,
                     0 as amount,
