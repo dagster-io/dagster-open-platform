@@ -64,7 +64,13 @@ def defs():
     dbt_analytics_snapshot_job = dg.define_asset_job(
         name="dbt_analytics_snapshot_job",
         selection=dg.AssetSelection.assets(get_dbt_snapshot_models()).downstream()
-        - dg.AssetSelection.kind("omni", include_sources=True),
+        - dg.AssetSelection.kind("omni", include_sources=True)
+        # Same Hightouch syncs the Hightouch schedules pause: they would write nulled
+        # salesforce_prefect fields back to Salesforce and HubSpot.
+        - (dg.AssetSelection.groups("hightouch_syncs") & dg.AssetSelection.kind("salesforce"))
+        - dg.AssetSelection.assets(
+            "hightouch_sync_hubspot_company", "hightouch_sync_hubspot_organization"
+        ),
     )
 
     @dg.schedule(cron_schedule="0 7 * * *", job=dbt_analytics_snapshot_job)
