@@ -15,10 +15,25 @@ SAME_ROWS_CHECK_NAME = "same_rows_across_bq_and_sf"
 
 daily_file_downloads_asset_key = ["bigquery", "pypi", "daily_file_downloads"]
 
-# Package family -> name prefix; the bare family name also matches. dagster's plain
-# prefix covers dagstermill, and prefect's hyphen keeps out unrelated projects.
-# Keep in sync with the package_family case in pypi_daily_downloads.sql.
-PACKAGE_FAMILY_PREFIXES = {"dagster": "dagster", "prefect": "prefect-"}
+# Package family -> PyPI name LIKE patterns (only a trailing % is supported).
+# dagster% covers dagstermill; other families need a hyphen to keep out unrelated
+# projects. Keep in sync with the package_family case in pypi_daily_downloads.sql.
+PACKAGE_FAMILY_PATTERNS = {
+    "dagster": ("dagster%",),
+    "prefect": ("prefect", "prefect-%"),
+    "airflow": ("apache-airflow", "apache-airflow-%"),
+    "fastmcp": ("fastmcp",),
+}
+
+
+def _matches_any(packages: pd.Series, patterns: tuple[str, ...]) -> pd.Series:
+    mask = pd.Series(False, index=packages.index)
+    for pattern in patterns:
+        if pattern.endswith("%"):
+            mask |= packages.str.startswith(pattern[:-1])
+        else:
+            mask |= packages.eq(pattern)
+    return mask
 
 
 @dg.asset(
@@ -39,7 +54,7 @@ def daily_file_downloads(
     bigquery: InsightsBigQueryResource,
     snowflake: SnowflakeResource,
 ) -> dg.MaterializeResult:
-    """Daily PyPI downloads of Dagster and Prefect packages by version, installer, and Python version, from `bigquery-public-data.pypi.file_downloads`."""
+    """Daily PyPI downloads of the packages in `PACKAGE_FAMILY_PATTERNS` by version, installer, and Python version, from `bigquery-public-data.pypi.file_downloads`."""
     start_day = str(context.partition_time_window.start.date())
     end_day = str(context.partition_time_window.end.date())
 
@@ -50,8 +65,9 @@ def daily_file_downloads(
     table_name = "DAILY_FILE_DOWNLOADS"
 
     package_filter = " or ".join(
-        f"file.project = '{family}' or starts_with(file.project, '{prefix}')"
-        for family, prefix in PACKAGE_FAMILY_PREFIXES.items()
+        f"file.project like '{pattern}'"
+        for patterns in PACKAGE_FAMILY_PATTERNS.values()
+        for pattern in patterns
     )
     query = f"""
         select
@@ -114,14 +130,9 @@ def daily_file_downloads(
             "top_downloads": dg.MetadataValue.md(top_downloads.to_markdown() or ""),
             **{
                 f"{family}_download_count": dg.MetadataValue.int(
-                    int(
-                        df.loc[
-                            df["package"].eq(family) | df["package"].str.startswith(prefix),
-                            "num_downloads",
-                        ].sum()
-                    )
+                    int(df.loc[_matches_any(df["package"], patterns), "num_downloads"].sum())
                 )
-                for family, prefix in PACKAGE_FAMILY_PREFIXES.items()
+                for family, patterns in PACKAGE_FAMILY_PATTERNS.items()
             },
         },
         check_results=[non_empty_check_result, same_rows_check_results],
