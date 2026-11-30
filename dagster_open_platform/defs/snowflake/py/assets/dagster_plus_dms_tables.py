@@ -46,6 +46,7 @@ newly replicated rows. Shards are kept separate here (same rationale as above); 
 cross-shard union, if needed, belongs in a downstream layer.
 """
 
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import dagster as dg
@@ -139,6 +140,24 @@ def _recent_files_pattern(today: date, days: int = LOAD_LOOKBACK_DAYS) -> str:
     return f"(.*/)?(({dates})/[^/]+|LOAD[0-9A-F]+)[.]parquet"
 
 
+_SQL_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
+_STAGE_SUBPATH = re.compile(r"[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)*")
+
+
+def _check_sql_parts(pattern: re.Pattern[str], **values: str) -> None:
+    """Raise unless each value matches ``pattern``, since the asset writes it into SQL as is."""
+    for argument, value in values.items():
+        if not pattern.fullmatch(value):
+            raise ValueError(
+                f"Invalid {argument} {value!r}: it is written into Snowflake SQL, so it must"
+                f" match {pattern.pattern}"
+            )
+
+
+def _quoted_identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
 def _build_copy_into_asset(
     *,
     stage_subpath: str,
@@ -147,6 +166,10 @@ def _build_copy_into_asset(
     warehouse: str | None = None,
 ) -> dg.AssetsDefinition:
     schema = _dms_schema_from_env()
+    _check_sql_parts(_SQL_IDENTIFIER, schema=schema, dest_table=dest_table)
+    _check_sql_parts(_STAGE_SUBPATH, stage_subpath=stage_subpath)
+    if warehouse is not None:
+        _check_sql_parts(_SQL_IDENTIFIER, warehouse=warehouse)
     qualified_table = f"{_AWS_DB}.{schema}.{dest_table}"
     stage_path = f"@{_AWS_DB}.{schema}.{_STAGE_NAME}/{stage_subpath}/"
     file_format = f"{_AWS_DB}.{schema}.dagster_plus_dms_parquet_format"
@@ -254,6 +277,11 @@ def _build_dynamic_table_asset(
     narrow_dedup: bool = False,
 ) -> dg.AssetsDefinition:
     schema = _dms_schema_from_env()
+    _check_sql_parts(_SQL_IDENTIFIER, schema=schema, base_dest_table=base_dest_table)
+    for column in partition_by:
+        _check_sql_parts(_SQL_IDENTIFIER, partition_by=column)
+    if warehouse is not None:
+        _check_sql_parts(_SQL_IDENTIFIER, warehouse=warehouse)
     current_table = f"{base_dest_table}__current"
     qualified_current = f"{_AWS_DB}.{schema}.{current_table}"
     qualified_base = f"{_AWS_DB}.{schema}.{base_dest_table}"
@@ -372,20 +400,23 @@ def _build_dynamic_table_asset(
 
             cursor.execute("SELECT CURRENT_WAREHOUSE();")
             current_wh = cursor.fetchone()
-            session_warehouse = current_wh[0] if current_wh else "PURINA"
+            session_warehouse = current_wh[0] if current_wh and current_wh[0] else "PURINA"
             if warehouse:
-                refresh_warehouse = warehouse
+                refresh_warehouse = warehouse_sql = warehouse
             elif is_first_refresh:
-                refresh_warehouse = "L_WAREHOUSE"
+                refresh_warehouse = warehouse_sql = "L_WAREHOUSE"
             else:
                 refresh_warehouse = session_warehouse
+                # CURRENT_WAREHOUSE() returns the name in its stored case; unquoted, a
+                # lowercase name would resolve to its uppercase form.
+                warehouse_sql = _quoted_identifier(session_warehouse)
 
             # Create the dynamic table if it doesn't exist yet. INITIALIZE =
             # ON_SCHEDULE keeps CREATE cheap (no synchronous full build); the manual
             # REFRESH below performs the initial load and all subsequent ones.
             cursor.execute(f"""
                 CREATE DYNAMIC TABLE IF NOT EXISTS {qualified_current}
-                    WAREHOUSE = {refresh_warehouse}
+                    WAREHOUSE = {warehouse_sql}
                     REFRESH_MODE = INCREMENTAL
                     INITIALIZE = ON_SCHEDULE
                     SCHEDULER = DISABLE
@@ -399,7 +430,7 @@ def _build_dynamic_table_asset(
             # real load and later refreshes drop back to the session warehouse.
             if dynamic_table_exists:
                 cursor.execute(
-                    f"ALTER DYNAMIC TABLE {qualified_current} SET WAREHOUSE = {refresh_warehouse};"
+                    f"ALTER DYNAMIC TABLE {qualified_current} SET WAREHOUSE = {warehouse_sql};"
                 )
 
             # Dagster drives the refresh (SCHEDULER = DISABLE means Snowflake never

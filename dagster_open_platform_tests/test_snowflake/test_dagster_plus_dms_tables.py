@@ -8,7 +8,8 @@ import re
 from contextlib import contextmanager
 from datetime import date
 
-from dagster import AssetKey, materialize_to_memory
+import pytest
+from dagster import AssetKey, AssetsDefinition, materialize_to_memory
 from dagster._core.test_utils import environ
 from dagster_open_platform.defs.snowflake.py.assets import dagster_plus_dms_tables as mod
 
@@ -145,7 +146,9 @@ class _DynCursor:
     assert which warehouse it resolves for a given table state.
     """
 
-    def __init__(self, *, dynamic_exists: bool, counts, session_wh: str = "SESSION_WH") -> None:
+    def __init__(
+        self, *, dynamic_exists: bool, counts, session_wh: str | None = "SESSION_WH"
+    ) -> None:
         self.sql: list[str] = []
         self._dynamic_exists = dynamic_exists
         self._counts = list(counts)
@@ -172,8 +175,15 @@ class _DynCursor:
         return ("REFRESH", "SUCCEEDED")
 
 
-def _run_dynamic(*, dynamic_exists: bool, counts, warehouse=None, narrow_dedup=False) -> list[str]:
-    cursor = _DynCursor(dynamic_exists=dynamic_exists, counts=counts)
+def _run_dynamic(
+    *,
+    dynamic_exists: bool,
+    counts,
+    warehouse=None,
+    narrow_dedup=False,
+    session_wh: str | None = "SESSION_WH",
+) -> list[str]:
+    cursor = _DynCursor(dynamic_exists=dynamic_exists, counts=counts, session_wh=session_wh)
     asset = mod._build_dynamic_table_asset(  # noqa: SLF001
         base_dest_table="dagster_plus__jobs__shard0",
         partition_by=["id"],
@@ -206,7 +216,27 @@ def test_dynamic_table_existing_empty_uses_l_warehouse() -> None:
 def test_dynamic_table_existing_populated_uses_session_warehouse() -> None:
     # Table already has rows: drop back to the session warehouse.
     sql = _run_dynamic(dynamic_exists=True, counts=[5, 5])
-    assert f"ALTER DYNAMIC TABLE {_CURRENT} SET WAREHOUSE = SESSION_WH;" in sql
+    assert f'ALTER DYNAMIC TABLE {_CURRENT} SET WAREHOUSE = "SESSION_WH";' in sql
+
+
+@pytest.mark.parametrize(
+    ("session_wh", "quoted"),
+    [
+        ("lower_wh", '"lower_wh"'),
+        ('wh"; DROP TABLE x; --', '"wh""; DROP TABLE x; --"'),
+    ],
+)
+def test_dynamic_table_quotes_session_warehouse(session_wh: str, quoted: str) -> None:
+    # CURRENT_WAREHOUSE() returns the exact-case name, so it is written as a quoted identifier.
+    sql = _run_dynamic(dynamic_exists=True, counts=[5, 5], session_wh=session_wh)
+    assert f"ALTER DYNAMIC TABLE {_CURRENT} SET WAREHOUSE = {quoted};" in sql
+    assert f"WAREHOUSE = {quoted}" in _create_sql(sql)
+
+
+def test_dynamic_table_without_session_warehouse_falls_back_to_purina() -> None:
+    # CURRENT_WAREHOUSE() returns NULL when the session has no warehouse.
+    sql = _run_dynamic(dynamic_exists=True, counts=[5, 5], session_wh=None)
+    assert f'ALTER DYNAMIC TABLE {_CURRENT} SET WAREHOUSE = "PURINA";' in sql
 
 
 def test_dynamic_table_configured_warehouse_always_used() -> None:
@@ -238,3 +268,78 @@ def test_dynamic_table_narrow_dedup_uses_two_phase_join() -> None:
     # Deletes are filtered before the final dedup so a delete tied at the max
     # timestamp can't surface in the current-state result.
     assert "WHERE t.\"Op\" <> 'D'" in create
+
+
+COPY_INTO_ARGS = {
+    "stage_subpath": "public_shard0/jobs",
+    "dest_table": "dagster_plus__jobs__shard0",
+    "description_source": "public_shard0.jobs",
+    "warehouse": "L_WAREHOUSE",
+}
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("stage_subpath", "public/users' --"),
+        ("stage_subpath", "public/../users"),
+        ("stage_subpath", "public//users"),
+        ("stage_subpath", "/public"),
+        ("stage_subpath", "public/"),
+        ("stage_subpath", ""),
+        ("dest_table", "t; drop table x"),
+        ("dest_table", "aws.dev.t"),
+        ("dest_table", "t'"),
+        ("dest_table", "1t"),
+        ("warehouse", "L_WAREHOUSE; drop table x"),
+        ("warehouse", ""),
+    ],
+)
+def test_build_copy_into_asset_rejects_unsafe_arguments(argument: str, value: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"{argument} {value!r}")):
+        mod._build_copy_into_asset(**{**COPY_INTO_ARGS, argument: value})  # noqa: SLF001
+
+
+def build_dynamic_table(
+    *,
+    base_dest_table: str = "dagster_plus__onboarding_checklist",
+    partition_by: tuple[str, ...] = ("organization_id", "entry_key"),
+    warehouse: str = "L_WAREHOUSE",
+) -> AssetsDefinition:
+    return mod._build_dynamic_table_asset(  # noqa: SLF001
+        base_dest_table=base_dest_table,
+        partition_by=list(partition_by),
+        description_source="public.onboarding_checklist",
+        warehouse=warehouse,
+    )
+
+
+@pytest.mark.parametrize("base_dest_table", ["t; drop table x", "aws.dev.t", "t'"])
+def test_build_dynamic_table_asset_rejects_unsafe_table(base_dest_table: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"base_dest_table {base_dest_table!r}")):
+        build_dynamic_table(base_dest_table=base_dest_table)
+
+
+@pytest.mark.parametrize("warehouse", ["L_WAREHOUSE; drop table x", ""])
+def test_build_dynamic_table_asset_rejects_unsafe_warehouse(warehouse: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"warehouse {warehouse!r}")):
+        build_dynamic_table(warehouse=warehouse)
+
+
+@pytest.mark.parametrize("column", ['id" --', "a b", ""])
+def test_build_dynamic_table_asset_rejects_unsafe_partition_column(column: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(f"partition_by {column!r}")):
+        build_dynamic_table(partition_by=("id", column))
+
+
+def test_build_assets_accept_current_arguments_in_prod() -> None:
+    with environ({"DAGSTER_CLOUD_DEPLOYMENT_NAME": "prod"}):
+        copy_into = mod._build_copy_into_asset(**COPY_INTO_ARGS)  # noqa: SLF001
+        dynamic_table = build_dynamic_table()
+
+    assert next(iter(copy_into.keys)) == AssetKey(
+        ["aws", "cloud_prod", "dagster_plus__jobs__shard0"]
+    )
+    assert next(iter(dynamic_table.keys)) == AssetKey(
+        ["aws", "cloud_prod", "dagster_plus__onboarding_checklist__current"]
+    )
