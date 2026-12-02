@@ -1,6 +1,7 @@
 import json
 from collections.abc import Callable, Mapping
 from functools import cached_property
+from http import HTTPStatus
 from typing import Annotated, Any, TypeAlias
 
 import dagster as dg
@@ -151,7 +152,9 @@ class FivetranComponent(Component, Model, Resolvable):
 
         schedules = []
         if self.connection_setup_tests_schedule:
-            schedules.append(_connection_setup_tests_schedule(self.connection_setup_tests_schedule))
+            schedules.append(
+                _connection_setup_tests_schedule(self.connection_setup_tests_schedule, excluded)
+            )
 
         return dg.Definitions(
             assets=fivetran_assets,
@@ -168,10 +171,11 @@ class FivetranComponent(Component, Model, Resolvable):
 
 def _connection_setup_tests_schedule(
     schedule_cron_expression: str,
+    excluded_connector_ids: set[str],
 ) -> dg.ScheduleDefinition:
     @dg.op
     def run_connection_setup_tests(context: dg.OpExecutionContext, fivetran: FivetranWorkspace):
-        _execute_connection_setup_tests(context, fivetran)
+        _execute_connection_setup_tests(context, fivetran, excluded_connector_ids)
 
     @dg.job
     def fivetran_connection_setup_tests():
@@ -183,23 +187,48 @@ def _connection_setup_tests_schedule(
     )
 
 
+_MAX_ERROR_BODY_CHARS = 500
+
+
 def _execute_connection_setup_tests(
     context: dg.OpExecutionContext,
     workspace: FivetranWorkspace,
+    excluded_connector_ids: set[str],
 ):
     data = workspace.get_or_fetch_workspace_data()
     client = workspace.get_client()
     body = json.dumps(
         {"trust_certificates": True, "trust_fingerprints": True},
     )
+    failures = []
     for connector_id, connector in data.connectors_by_id.items():
-        response = client._make_request(  # noqa: SLF001
-            method="POST",
-            endpoint=f"connections/{connector_id}/test",
-            data=body,
-        )
-        response.raise_for_status()
-        test_result = response.json()
+        label = f"Connection {connector.name} ({connector_id})"
+        if connector_id in excluded_connector_ids:
+            context.log.info(f"{label} skipped: excluded")
+            continue
+        # One connector's request or parse error shouldn't hide the rest of the results.
+        try:
+            response = client._make_request(  # noqa: SLF001
+                method="POST",
+                endpoint=f"connections/{connector_id}/test",
+                data=body,
+            )
+            # 409 means a sync or setup test is already running on the connector.
+            if response.status_code == HTTPStatus.CONFLICT:
+                context.log.warning(f"{label} skipped: Fivetran returned 409 Conflict")
+                continue
+            if not response.ok:
+                message = f"{label} request failed: HTTP {response.status_code} {response.text[:_MAX_ERROR_BODY_CHARS]}"
+                context.log.error(message)
+                failures.append(message)
+                continue
+            test_result = response.json()
+        except Exception as e:
+            message = f"{label} request failed: {type(e).__name__}: {e}"
+            context.log.error(message)
+            failures.append(message)
+            continue
+
         if setup_tests := test_result.get("data", {}).get("setup_tests"):
             for test in setup_tests:
                 test_name = test.get("title", "Unknown test")
@@ -207,10 +236,16 @@ def _execute_connection_setup_tests(
 
                 if test_status in ("FAILED", "JOB_FAILED"):
                     details = test["details"] if test.get("details") else ""
-                    raise dg.Failure(
-                        f"Connection {connector.name} ({connector_id}) setup test '{test_name}' {test_status}: {test['message']} {details}"
-                    )
+                    message = f"{label} setup test '{test_name}' {test_status}: {test.get('message', '')} {details}"
+                    # Fivetran reschedules rate-limited connectors itself, so this isn't a setup problem.
+                    if "rate limit" in test.get("message", "").lower():
+                        context.log.warning(message)
+                        continue
+                    context.log.error(message)
+                    failures.append(message)
+                    continue
 
-                context.log.info(
-                    f"Connection {connector.name} ({connector_id}) setup test '{test_name}': {test_status}"
-                )
+                context.log.info(f"{label} setup test '{test_name}': {test_status}")
+
+    if failures:
+        raise dg.Failure(f"{len(failures)} Fivetran setup test failure(s):\n" + "\n".join(failures))
