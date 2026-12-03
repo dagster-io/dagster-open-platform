@@ -11,7 +11,7 @@ STAGE_NAME = "streamline_events_stage"
 TABLE_NAME = "streamline_events"
 S3_PREFIX = "streamline-events"
 # The streamline event stream lands a large volume of parquet files each hour;
-# run the COPY INTO on the bigger warehouse (same as the large DMS tables).
+# run the COPY INTO on the bigger warehouse.
 WAREHOUSE = "L_WAREHOUSE"
 # Listing every file under the prefix exceeds Snowflake's 1 GB stage-listing limit,
 # so each COPY INTO only lists files landed in the last N UTC days.
@@ -22,7 +22,7 @@ def _bucket_and_schema() -> tuple[str, str]:
     """Bucket (and identically-named Snowflake storage integration) plus target schema.
 
     The prod deployment reads from the cloud-prod AWS account; every other
-    environment reads from the dogfood resources (same convention as DMS).
+    environment reads from the dogfood resources.
     """
     if get_environment() == "PROD":
         return "cloud-prod-streamline-event-stream", "CLOUD_PROD"
