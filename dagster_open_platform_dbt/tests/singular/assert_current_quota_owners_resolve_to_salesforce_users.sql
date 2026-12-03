@@ -1,7 +1,8 @@
 -- Warns when a rep with a quota this quarter or next has no active Salesforce user, usually because
 -- their Dagster-org id is missing from salesforce_user_id_map. Those reps get a $0 placeholder
 -- opportunity every day in sales_placeholder_opportunities.
-{{ config(severity="warn") }}
+-- us_only: the quota staging models only exist in the US deployment.
+{{ config(severity="warn", tags=["us_only"]) }}
 
 with current_quarters as (
     select fiscal_quarter_name from {{ ref('time_spine') }} where date_day = current_date()
