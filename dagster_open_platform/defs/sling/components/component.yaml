@@ -29,7 +29,7 @@ attributes:
       shards: [main, shard1]
 
     - name: audit_log
-      shards: [main, shard1]
+      shards: [main]
       freshness_fail_window:
         minutes: 30
 
