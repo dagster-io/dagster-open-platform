@@ -3,7 +3,12 @@ from unittest.mock import MagicMock
 
 import dagster as dg
 import pytest
-from dagster_open_platform.lib.fivetran.component import _execute_connection_setup_tests
+from dagster_fivetran import FivetranMetadataSet
+from dagster_open_platform.lib.fivetran.component import (
+    _automation_sensors,
+    _check_separate_run_connectors,
+    _execute_connection_setup_tests,
+)
 
 
 def _response(
@@ -119,3 +124,111 @@ def test_setup_tests_record_failure_without_message():
 
     with pytest.raises(dg.Failure, match=r"\(broken\) setup test 'Connecting' FAILED"):
         _execute_connection_setup_tests(MagicMock(), workspace, set())
+
+
+def _connector_assets(connector_id: str, connector_name: str, tables: list[str]):
+    metadata = FivetranMetadataSet(connector_id=connector_id, connector_name=connector_name)
+
+    @dg.multi_asset(
+        name=f"fivetran_{connector_name}",
+        specs=[
+            dg.AssetSpec(["fivetran", connector_name, table], metadata={**metadata})
+            for table in tables
+        ],
+    )
+    def _assets():
+        pass
+
+    return _assets
+
+
+def _keys(sensor: dg.AutomationConditionSensorDefinition, assets_defs) -> set[str]:
+    graph = dg.Definitions(assets=assets_defs).resolve_asset_graph()
+    return {key.to_user_string() for key in sensor.asset_selection.resolve(graph)}
+
+
+@pytest.fixture
+def prod_env(monkeypatch):
+    monkeypatch.delenv("DAGSTER_ORGANIZATION", raising=False)
+    monkeypatch.delenv("DAGSTER_CLOUD_IS_BRANCH_DEPLOYMENT", raising=False)
+    monkeypatch.setenv("DAGSTER_CLOUD_DEPLOYMENT_NAME", "prod")
+
+
+@pytest.fixture
+def branch_env(monkeypatch):
+    monkeypatch.delenv("DAGSTER_ORGANIZATION", raising=False)
+    monkeypatch.setenv("DAGSTER_CLOUD_IS_BRANCH_DEPLOYMENT", "1")
+
+
+_TWITTER_TAGS = {"dagster-cloud/ignore-alerts": "long_running_run_alert"}
+
+
+def _twitter_and_facebook():
+    return [
+        _connector_assets("movement_swarming", "twitter_ads", ["campaign", "promoted_tweet"]),
+        _connector_assets("domain_yes", "facebook_ads", ["ad"]),
+    ]
+
+
+def test_separate_run_connector_gets_its_own_sensor(prod_env):
+    assets_defs = _twitter_and_facebook()
+
+    sensors = {
+        sensor.name: sensor
+        for sensor in _automation_sensors(assets_defs, {"movement_swarming": _TWITTER_TAGS})
+    }
+
+    assert set(sensors) == {
+        "fivetran_movement_swarming_automation_sensor",
+        "fivetran_automation_sensor",
+    }
+    twitter = sensors["fivetran_movement_swarming_automation_sensor"]
+    assert twitter.run_tags == _TWITTER_TAGS
+    assert twitter.default_status == dg.DefaultSensorStatus.RUNNING
+    assert _keys(twitter, assets_defs) == {
+        "fivetran/twitter_ads/campaign",
+        "fivetran/twitter_ads/promoted_tweet",
+    }
+    assert _keys(sensors["fivetran_automation_sensor"], assets_defs) == {"fivetran/facebook_ads/ad"}
+
+
+def test_separate_run_sensor_is_stopped_outside_prod(branch_env):
+    sensors = _automation_sensors(_twitter_and_facebook(), {"movement_swarming": _TWITTER_TAGS})
+
+    assert sensors[0].name == "fivetran_movement_swarming_automation_sensor"
+    assert sensors[0].default_status == dg.DefaultSensorStatus.STOPPED
+
+
+def test_sensor_name_survives_a_connector_rename(prod_env):
+    renamed = [_connector_assets("movement_swarming", "x_twitter_ads", ["campaign"])]
+
+    sensors = _automation_sensors(renamed, {"movement_swarming": _TWITTER_TAGS})
+
+    assert sensors[0].name == "fivetran_movement_swarming_automation_sensor"
+
+
+def test_unknown_separate_run_connector_gets_no_sensor(prod_env):
+    assets_defs = _twitter_and_facebook()
+
+    sensors = _automation_sensors(assets_defs, {"typo_id": _TWITTER_TAGS})
+
+    assert [sensor.name for sensor in sensors] == ["fivetran_automation_sensor"]
+    assert _keys(sensors[0], assets_defs) == {
+        "fivetran/twitter_ads/campaign",
+        "fivetran/twitter_ads/promoted_tweet",
+        "fivetran/facebook_ads/ad",
+    }
+
+
+def test_only_shared_sensor_without_separate_run_connectors(prod_env):
+    assets_defs = [_connector_assets("domain_yes", "facebook_ads", ["ad"])]
+
+    sensors = _automation_sensors(assets_defs, {})
+
+    assert [sensor.name for sensor in sensors] == ["fivetran_automation_sensor"]
+    assert _keys(sensors[0], assets_defs) == {"fivetran/facebook_ads/ad"}
+
+
+def test_excluded_connector_cannot_also_run_separately():
+    with pytest.raises(ValueError, match="movement_swarming"):
+        _check_separate_run_connectors({"movement_swarming": _TWITTER_TAGS}, {"movement_swarming"})

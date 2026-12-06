@@ -1,5 +1,6 @@
 import json
-from collections.abc import Callable, Mapping
+import re
+from collections.abc import Callable, Mapping, Sequence
 from functools import cached_property
 from http import HTTPStatus
 from typing import Annotated, Any, TypeAlias
@@ -12,9 +13,13 @@ from dagster.components.utils import TranslatorResolvingInfo
 from dagster_fivetran import (
     DagsterFivetranTranslator,
     FivetranConnectorTableProps,
+    FivetranMetadataSet,
     FivetranWorkspace,
     build_fivetran_assets_definitions,
 )
+from dagster_open_platform.utils.environment_helpers import get_environment
+
+log = dg.get_dagster_logger()
 
 
 def resolve_translation(context: dg_components.ResolutionContext, model):
@@ -123,6 +128,9 @@ class FivetranComponent(Component, Model, Resolvable):
     connection_setup_tests_schedule: str | None = None
     excluded_connector_ids: list[str] | None = None
     connector_schedules: dict[str, str] | None = None
+    # Connector id -> run tags. Each gets its own automation sensor, so a slow sync runs alone
+    # instead of holding up the shared nightly run.
+    separate_run_connectors: dict[str, dict[str, str]] | None = None
 
     @cached_property
     def translator(self) -> DagsterFivetranTranslator:
@@ -142,6 +150,8 @@ class FivetranComponent(Component, Model, Resolvable):
 
     def build_defs(self, context: ComponentLoadContext) -> dg.Definitions:
         excluded = set(self.excluded_connector_ids or [])
+        separate_run_connectors = self.separate_run_connectors or {}
+        _check_separate_run_connectors(separate_run_connectors, excluded)
         fivetran_assets = build_fivetran_assets_definitions(
             workspace=self.workspace,
             dagster_fivetran_translator=self.translator,
@@ -160,13 +170,65 @@ class FivetranComponent(Component, Model, Resolvable):
             assets=fivetran_assets,
             resources={"fivetran": self.workspace},
             schedules=schedules,
-            sensors=[
-                dg.AutomationConditionSensorDefinition(
-                    name="fivetran_automation_sensor",
-                    target=dg.AssetSelection.key_prefixes(["fivetran"]),
-                )
-            ],
+            sensors=_automation_sensors(fivetran_assets, separate_run_connectors),
         )
+
+
+def _check_separate_run_connectors(
+    separate_run_connectors: Mapping[str, Mapping[str, str]], excluded: set[str]
+) -> None:
+    both = sorted(excluded.intersection(separate_run_connectors))
+    if both:
+        raise ValueError(
+            f"Fivetran connectors {both} are in both excluded_connector_ids and "
+            "separate_run_connectors."
+        )
+
+
+def _automation_sensors(
+    assets_defs: Sequence[dg.AssetsDefinition],
+    separate_run_connectors: Mapping[str, Mapping[str, str]],
+) -> list[dg.AutomationConditionSensorDefinition]:
+    shared_target = dg.AssetSelection.key_prefixes(["fivetran"])
+    # Branch deployments and local dev would otherwise trigger real syncs of these connectors.
+    default_status = (
+        dg.DefaultSensorStatus.RUNNING
+        if get_environment() == "PROD"
+        else dg.DefaultSensorStatus.STOPPED
+    )
+    sensors = []
+    found = set()
+    for assets_def in assets_defs:
+        connector_id = FivetranMetadataSet.extract(
+            next(iter(assets_def.specs)).metadata
+        ).connector_id
+        if connector_id is None or connector_id not in separate_run_connectors:
+            continue
+        found.add(connector_id)
+        # The connector id, unlike its name, doesn't change when the connector is renamed.
+        name = re.sub(r"[^A-Za-z0-9_]", "_", connector_id)
+        connector_target = dg.AssetSelection.assets(*assets_def.keys)
+        shared_target = shared_target - connector_target
+        sensors.append(
+            dg.AutomationConditionSensorDefinition(
+                name=f"fivetran_{name}_automation_sensor",
+                target=connector_target,
+                run_tags=separate_run_connectors[connector_id],
+                default_status=default_status,
+            )
+        )
+    missing = sorted(set(separate_run_connectors) - found)
+    if missing:
+        log.warning(
+            f"separate_run_connectors {missing} match no Fivetran connector; they get no sensor."
+        )
+    sensors.append(
+        dg.AutomationConditionSensorDefinition(
+            name="fivetran_automation_sensor",
+            target=shared_target,
+        )
+    )
+    return sensors
 
 
 def _connection_setup_tests_schedule(

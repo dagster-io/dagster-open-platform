@@ -23,6 +23,10 @@ attributes:
     inquirer_cathedral: "0 */6 * * *"  # nebula
     anointer_express: "0 */2 * * *"  # orion
     thirst_truck: "0 */2 * * *"  # orion flow run
+  separate_run_connectors:
+    # twitter ads: rate-limited syncs take 6-7h, past the 5h long-running alert
+    movement_swarming:
+      dagster-cloud/ignore-alerts: long_running_run_alert
 requirements:
   env:
     - FIVETRAN_ACCOUNT_ID
