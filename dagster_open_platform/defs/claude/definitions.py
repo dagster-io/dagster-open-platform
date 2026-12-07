@@ -8,7 +8,7 @@ from dagster_open_platform.defs.claude.assets import (
     anthropic_usage_report,
     anthropic_users,
 )
-from dagster_open_platform.defs.claude.resources import AnthropicAdminResource, claude_resource
+from dagster_open_platform.defs.claude.resources import AnthropicAdminResource
 
 
 @definitions
@@ -22,7 +22,6 @@ def defs() -> Definitions:
             anthropic_users,
         ],
         resources={
-            "claude": claude_resource,  # Regular Claude API for model inference
             "anthropic_admin": AnthropicAdminResource(
                 admin_api_key=EnvVar("ANTHROPIC_ADMIN_API_KEY"),
             ),

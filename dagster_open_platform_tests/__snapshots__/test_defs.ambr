@@ -495,7 +495,6 @@
     'github_issues',
     'github_reactions_issues',
     'github_reactions_stargazers',
-    'gong/gong_data_cloud/call_recordings',
     'gong/gong_data_cloud/call_transcripts',
     'gong/gong_data_cloud/calls',
     'gong/gong_data_cloud/conversation_contexts',
@@ -506,7 +505,6 @@
     'gong/gong_data_cloud/meetings',
     'gong/gong_data_cloud/trackers',
     'gong/gong_data_cloud/users',
-    'gong_calls_transcript_ai',
     'hightouch_cloud_users',
     'hightouch_dagster_university_leads',
     'hightouch_null_contact_names',
@@ -26445,20 +26443,6 @@
       ]),
       'description': None,
       'group_name': 'default',
-      'key': 'gong/gong_data_cloud/call_recordings',
-      'metadata': dict({
-        'dagster/auto_created_stub_asset': True,
-      }),
-      'owners': list([
-      ]),
-      'tags': dict({
-      }),
-    }),
-    dict({
-      'deps': list([
-      ]),
-      'description': None,
-      'group_name': 'default',
       'key': 'gong/gong_data_cloud/call_transcripts',
       'metadata': dict({
         'dagster/auto_created_stub_asset': True,
@@ -26592,93 +26576,6 @@
       'owners': list([
       ]),
       'tags': dict({
-      }),
-    }),
-    dict({
-      'deps': list([
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'call_recordings',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'call_transcripts',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'calls',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'conversation_contexts',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'conversation_participants',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'conversations',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
-              'gong',
-              'gong_data_cloud',
-              'users',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-      ]),
-      'description': 'Gong Transcripts Reviewed by AI',
-      'group_name': 'gong',
-      'key': 'gong_calls_transcript_ai',
-      'metadata': dict({
-      }),
-      'owners': list([
-        'team:devrel',
-      ]),
-      'tags': dict({
-        'dagster/kind/anthropic': '',
-        'dagster/kind/slack': '',
-        'dagster/kind/snowflake': '',
       }),
     }),
     dict({
@@ -90649,7 +90546,6 @@
         'github_issues',
         'github_reactions_issues',
         'github_reactions_stargazers',
-        'gong/gong_data_cloud/call_recordings',
         'gong/gong_data_cloud/call_transcripts',
         'gong/gong_data_cloud/calls',
         'gong/gong_data_cloud/conversation_contexts',
@@ -90660,7 +90556,6 @@
         'gong/gong_data_cloud/meetings',
         'gong/gong_data_cloud/trackers',
         'gong/gong_data_cloud/users',
-        'gong_calls_transcript_ai',
         'hightouch_cloud_users',
         'hightouch_dagster_university_leads',
         'hightouch_null_contact_names',
@@ -92589,19 +92484,6 @@
     }),
     dict({
       'asset_selection': list([
-        'gong/gong_data_cloud/call_recordings',
-        'gong/gong_data_cloud/call_transcripts',
-        'gong/gong_data_cloud/calls',
-        'gong/gong_data_cloud/conversation_contexts',
-        'gong/gong_data_cloud/conversation_participants',
-        'gong/gong_data_cloud/conversations',
-        'gong/gong_data_cloud/users',
-        'gong_calls_transcript_ai',
-      ]),
-      'name': 'gong_calls_transcript_job',
-    }),
-    dict({
-      'asset_selection': list([
         'aws/dev/ext_common_room_activities',
         'aws/dev/ext_common_room_community_members',
         'aws/dev/ext_common_room_groups',
@@ -93376,11 +93258,6 @@
       'cron': '0 7 * * *',
       'job_name': 'dbt_analytics_snapshot_job',
       'name': 'dbt_analytics_snapshot_job_schedule',
-    }),
-    dict({
-      'cron': '0 0 * * *',
-      'job_name': 'gong_calls_transcript_job',
-      'name': 'gong_calls_transcript_job_schedule',
     }),
     dict({
       'cron': '0 * * * *',

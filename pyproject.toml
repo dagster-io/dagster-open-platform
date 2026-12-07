@@ -31,7 +31,6 @@ dependencies = [
     "dagster-omni",
     # community integrations
     "dagster-hightouch",
-    "dagster-anthropic",
     # additional dependencies
     "sling==1.5.1",
     "statsig",
