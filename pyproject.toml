@@ -28,7 +28,6 @@ dependencies = [
     "dagster-slack",
     "dagster-sling",
     "dagster-snowflake",
-    "dagster-omni",
     # community integrations
     "dagster-hightouch",
     # additional dependencies

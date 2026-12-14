@@ -742,20 +742,6 @@ wheels = [
 ]
 
 [[package]]
-name = "dagster-omni"
-version = "0.29.20"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "aiohttp" },
-    { name = "dagster" },
-    { name = "python-dateutil" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/43/396ea593922029c6a3c8698ec7667cdf55d1746f2c5ef6a43d46c228d4a4/dagster_omni-0.29.20.tar.gz", hash = "sha256:523f22b7fa5e6c7ac46e9db57b61d0fc190f20c09dece43880ee86f66f33acee", size = 193859, upload-time = "2026-08-27T15:34:55.922Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a3/2c/396bf88904997184d2bfe20244d3a578c63dc5389eb963938c4e2e5ac65d/dagster_omni-0.29.20-py3-none-any.whl", hash = "sha256:0c8a5643078a567f4c06d305c485421c9b436f69213bb989f218d2d4235d1c5c", size = 13946, upload-time = "2026-08-27T15:34:54.918Z" },
-]
-
-[[package]]
 name = "dagster-open-platform"
 version = "0.0.1"
 source = { editable = "." }
@@ -774,7 +760,6 @@ dependencies = [
     { name = "dagster-gcp" },
     { name = "dagster-graphql" },
     { name = "dagster-hightouch" },
-    { name = "dagster-omni" },
     { name = "dagster-pandas" },
     { name = "dagster-pipes" },
     { name = "dagster-shared" },
@@ -843,7 +828,6 @@ requires-dist = [
     { name = "dagster-gcp" },
     { name = "dagster-graphql" },
     { name = "dagster-hightouch" },
-    { name = "dagster-omni" },
     { name = "dagster-pandas" },
     { name = "dagster-pipes" },
     { name = "dagster-shared" },
