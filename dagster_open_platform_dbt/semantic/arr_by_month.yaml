@@ -4,6 +4,8 @@ semantic_model:
   - name: arr_by_month
     description: >
       One row per contract per month showing Annual Recurring Revenue (ARR).
+      Months before July 2026 come from Salesforce contracts and later months from Maxio, with
+      different contract IDs, so follow customers across that date by account.
       Use this model to analyze ARR trends, contract lifecycles, and revenue
       by account, pricing model, opportunity type, or fiscal period.
 
@@ -31,14 +33,14 @@ semantic_model:
                   expression: "account_id"
 
           - name: opportunity_id
-            description: Salesforce opportunity identifier associated with this contract
+            description: Salesforce opportunity of the contract term active in this month
             expression:
               dialects:
                 - dialect: Snowflake
                   expression: "opportunity_id"
 
           - name: contract_number
-            description: Human-readable contract number from Salesforce
+            description: Human-readable contract number in the row's source system
             expression:
               dialects:
                 - dialect: Snowflake
@@ -65,14 +67,14 @@ semantic_model:
               synonyms: ["customer", "company", "organization"]
 
           - name: opportunity_name
-            description: Name of the associated Salesforce opportunity
+            description: Name of the Salesforce opportunity of the active term
             expression:
               dialects:
                 - dialect: Snowflake
                   expression: "opportunity_name"
 
           - name: opportunity_type
-            description: "Type of opportunity: new business, expansion, renewal, etc."
+            description: "Type of the active term: New Business, Renewal or Upsell"
             expression:
               dialects:
                 - dialect: Snowflake
@@ -80,12 +82,12 @@ semantic_model:
             ai_context:
               synonyms: ["deal type", "contract type"]
 
-          - name: billed_thru
-            description: Date through which the contract has been billed
+          - name: arr_source
+            description: System the row comes from, Salesforce before July 2026 and Maxio from then on
             expression:
               dialects:
                 - dialect: Snowflake
-                  expression: "billed_thru"
+                  expression: "arr_source"
 
           - name: fiscal_year
             description: Fiscal year corresponding to arr_month
@@ -123,14 +125,14 @@ semantic_model:
               synonyms: ["annual recurring revenue", "revenue", "MRR * 12"]
 
           - name: cloud_credits_contracted
-            description: Number of cloud credits included in this contract
+            description: Cloud credits in the contract term active in this month
             expression:
               dialects:
                 - dialect: Snowflake
                   expression: "cloud_credits_contracted"
 
           - name: contract_term
-            description: Contract term length in months
+            description: Length in months of the contract term active in this month
             expression:
               dialects:
                 - dialect: Snowflake
@@ -138,28 +140,31 @@ semantic_model:
 
           # ── Boolean flags ─────────────────────────────────────────────────
           - name: is_active_contract
-            description: True if the contract is currently active
+            description: >
+              True in every month of a contract that is active today, not whether it was active in arr_month.
+              Never filter on it for ARR over time; it removes contracts that have since ended and all
+              months before July 2026.
             expression:
               dialects:
                 - dialect: Snowflake
                   expression: "is_active_contract"
 
           - name: is_first_contract
-            description: True if this is the earliest contract for the account
+            description: True in the months of the account's earliest contract term
             expression:
               dialects:
                 - dialect: Snowflake
                   expression: "is_first_contract"
 
           - name: is_first_month_of_contract
-            description: True if arr_month is the first month of this contract
+            description: True if arr_month is the first month of the active term
             expression:
               dialects:
                 - dialect: Snowflake
                   expression: "is_first_month_of_contract"
 
           - name: is_last_month_of_contract
-            description: True if arr_month is the final month of this contract
+            description: True if arr_month is the last month of the active term that carries ARR
             expression:
               dialects:
                 - dialect: Snowflake

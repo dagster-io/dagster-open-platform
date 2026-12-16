@@ -6,6 +6,7 @@
       unique_key="contract_id || '-' || arr_month",
       strategy='timestamp',
       updated_at='snapshot_date',
+      hard_deletes='invalidate',
     )
 }}
 
