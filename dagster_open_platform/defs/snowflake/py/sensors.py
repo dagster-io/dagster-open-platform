@@ -15,7 +15,9 @@ def _query_gh_api(method: str, endpoint: str, data: Any | None = None) -> Any:
     }
 
     url = f"https://api.github.com/{endpoint}"
-    return requests.request(method=method, url=url, headers=headers, json=data).json()
+    response = requests.request(method=method, url=url, headers=headers, json=data)
+    response.raise_for_status()
+    return response.json()
 
 
 PREFIX = "PURINA_CLONE_"
@@ -39,14 +41,19 @@ def drop_old_database_clones(ctx: SensorEvaluationContext, snowflake: SnowflakeR
     )
 
     last_cursor_time = (
-        datetime.datetime.fromisoformat(ctx.cursor) if ctx.cursor else datetime.datetime(2012, 1, 1)
+        datetime.datetime.fromisoformat(ctx.cursor)
+        if ctx.cursor
+        else datetime.datetime(2012, 1, 1, tzinfo=datetime.UTC)
     )
+    # Legacy cursors are naive UTC.
+    if last_cursor_time.tzinfo is None:
+        last_cursor_time = last_cursor_time.replace(tzinfo=datetime.UTC)
     now_time = datetime.datetime.now(datetime.UTC)
 
     recently_closed_prs = []
     pr_ids_to_drop = []
     for pr_data in result:
-        closed_time = datetime.datetime.strptime(pr_data["closed_at"], "%Y-%m-%dT%H:%M:%SZ")
+        closed_time = datetime.datetime.fromisoformat(pr_data["closed_at"])
 
         pr_id = str(pr_data["number"])
 

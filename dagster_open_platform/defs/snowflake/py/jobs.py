@@ -34,9 +34,10 @@ def drop_database_clone(
             }
         },
     },
-    description="""Drops a clone of the Purina Snowflake database associated with a Pull Request.
-This is automatically run when a Pull Request is closed via GitHub Action. The `drop_old_purina_clones`
-sensor will also periodically run to clean up any clones that may have been overlooked.
+    description="""Drops the PURINA and DWH_REPORTING clones for a closed Pull Request.
+Launched daily by the `drop_old_database_clones` sensor. The dbt-checks GitHub Action also
+drops clones when a PR closes, and `inactive_snowflake_clones` sweeps any left after 14 days
+of inactivity.
 """,
 )
 def drop_database_clones() -> None:
