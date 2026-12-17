@@ -16,8 +16,12 @@ attributes:
     - name: high_volume
       shards: [main, shard1]
 
+    # Off in the US: its long reads on the shard0 replica stall replay of partition-drop
+    # locks. Events from the cutoff on are in streamline_events; the loaded tables keep
+    # the pre-cutoff history. Re-enabling resumes from the last loaded id, so it has to
+    # work through the gap. Keep configs/cloud_product/main/event_log.yaml: EU loads it.
     - name: event_log
-      shards: [main, shard1]
+      shards: []
       freshness_fail_window:
         hours: 2
 
