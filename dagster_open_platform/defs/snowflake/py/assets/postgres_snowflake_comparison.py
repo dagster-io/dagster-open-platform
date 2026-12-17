@@ -19,10 +19,10 @@ log = dg.get_dagster_logger()
     group_name="snowflake_py",
     description=(
         "Compares the count of asset materializations per day for the last 7 days "
-        "between sling.cloud_product.event_logs (Snowflake), dagster.event_log_partitioned (Postgres source), "
+        "between aws.cloud_prod.streamline_events (Snowflake), dagster.event_log_partitioned (Postgres source), "
         "dwh_reporting.product_by_day.organizations_by_day (business table), "
         "and purina.product.usage_metrics_daily (usage metrics). "
-        "Note: The Snowflake table is replicated from Postgres via Sling."
+        "Note: The Snowflake table is loaded from the Streamline event stream."
     ),
     key=["snowflake", "py", "postgres_snowflake_comparison"],
     automation_condition=dg.AutomationCondition.cron_tick_passed("0 6 * * *"),
@@ -35,7 +35,7 @@ def postgres_snowflake_comparison(
     """Compares asset materialization counts per day between multiple sources.
 
     Sources:
-    - sling.cloud_product.event_logs (Snowflake - replicated from Postgres)
+    - aws.cloud_prod.streamline_events (Snowflake - Streamline event stream, both US shards)
     - dagster.event_log_partitioned (Postgres source)
     - dwh_reporting.product_by_day.organizations_by_day (business table - asset_materializations_billed)
     - purina.product.usage_metrics_daily (usage metrics - materializations field)
@@ -115,32 +115,20 @@ def postgres_snowflake_comparison(
     # Aggregate counts by date (in case there are duplicate dates from both databases)
     pg_df = pg_df.groupby("materialization_date")["postgres_count"].sum().reset_index()
 
-    # Query Snowflake replicated tables (sling.cloud_product.event_logs and sling.cloud_product_shard1.event_logs)
-    log.info(
-        "Querying Snowflake replicated tables (sling.cloud_product.event_logs and sling.cloud_product_shard1.event_logs)..."
-    )
+    log.info("Querying Snowflake streamline table (aws.cloud_prod.streamline_events)...")
     with snowflake.get_connection() as sf_conn:
         sf_cur = sf_conn.cursor()
+        # Bucket by UTC date to match Postgres (created_at is TIMESTAMP_TZ).
         sf_query = f"""
-            SELECT 
-                DATE(timestamp) as materialization_date,
+            SELECT
+                DATE(CONVERT_TIMEZONE('UTC', created_at)) as materialization_date,
                 COUNT(*) as snowflake_count
-            FROM (
-                SELECT timestamp, dagster_event_type
-                FROM sling.cloud_product.event_logs
-                WHERE dagster_event_type = 'ASSET_MATERIALIZATION'
-                    AND run_id is not null and run_id <> ''
-                    AND DATE(timestamp) >= '{start_date}'
-                    AND DATE(timestamp) < '{end_date}'
-                UNION ALL
-                SELECT timestamp, dagster_event_type
-                FROM sling.cloud_product_shard1.event_logs
-                WHERE dagster_event_type = 'ASSET_MATERIALIZATION'
-                    AND run_id is not null and run_id <> ''
-                    AND DATE(timestamp) >= '{start_date}'
-                    AND DATE(timestamp) < '{end_date}'
-            )
-            GROUP BY DATE(timestamp)
+            FROM aws.cloud_prod.streamline_events
+            WHERE dagster_event_type = 'ASSET_MATERIALIZATION'
+                AND run_id is not null and run_id <> ''
+                AND created_at >= '{start_date} 00:00:00 +00:00'::timestamp_tz
+                AND created_at < '{end_date} 00:00:00 +00:00'::timestamp_tz
+            GROUP BY materialization_date
             ORDER BY materialization_date DESC
         """
         sf_cur.execute(sf_query)
