@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 
 import dagster as dg
@@ -16,6 +17,8 @@ WAREHOUSE = "L_WAREHOUSE"
 # Listing every file under the prefix exceeds Snowflake's 1 GB stage-listing limit,
 # so each COPY INTO only lists files landed in the last N UTC days.
 LOAD_LOOKBACK_DAYS = 10
+SHARDS = ("main", "shard1")
+MAX_LAG_HOURS = 6
 
 
 def _bucket_and_schema() -> tuple[str, str]:
@@ -140,3 +143,44 @@ def streamline_events_table(
             "copy_pattern": pattern,
         }
     )
+
+
+def _lag_check_result(lag_hours: Mapping[str, float]) -> dg.AssetCheckResult:
+    """Fail if any shard is stale or has no recent events at all."""
+    stale = [s for s in SHARDS if s not in lag_hours or lag_hours[s] >= MAX_LAG_HOURS]
+    return dg.AssetCheckResult(
+        passed=not stale,
+        severity=dg.AssetCheckSeverity.WARN,
+        metadata={
+            "stale_shards": stale,
+            **{f"{shard}_lag_hours": lag for shard, lag in lag_hours.items()},
+        },
+    )
+
+
+@dg.asset_check(
+    asset=streamline_events_table,
+    description=f"Each US shard's newest event is less than {MAX_LAG_HOURS} hours old.",
+    automation_condition=dg.AutomationCondition.cron_tick_passed("30 * * * *"),
+)
+def streamline_events_newest_event_is_recent(snowflake: SnowflakeResource) -> dg.AssetCheckResult:
+    _, schema = _bucket_and_schema()
+    with snowflake.get_connection() as conn:
+        cur = conn.cursor()
+        # The feed has no shard column, and one shard can stall while the other stays current.
+        # An org lives on exactly one shard, so shard1's runs identify its orgs.
+        cur.execute(f"""
+            with shard1_orgs as (
+                select distinct organization_id
+                from sling.cloud_product_shard1.runs
+                where create_timestamp > dateadd('day', -7, sysdate())
+            )
+            select
+                iff(shard1_orgs.organization_id is null, 'main', 'shard1') as shard,
+                datediff('minute', max(events.created_at), current_timestamp()) / 60 as lag_hours
+            from {DATABASE}.{schema}.{TABLE_NAME} as events
+            left join shard1_orgs on events.organization_id = shard1_orgs.organization_id
+            where events.created_at > dateadd('day', -1, current_timestamp())
+            group by 1
+        """)
+        return _lag_check_result({shard: float(lag) for shard, lag in cur.fetchall()})
