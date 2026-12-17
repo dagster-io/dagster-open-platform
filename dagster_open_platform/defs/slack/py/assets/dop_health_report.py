@@ -141,12 +141,12 @@ def analyze_asset_health(data: dict[str, Any], code_location: str | None = None)
     # Filter by code location if specified
     if code_location:
         filtered_assets = []
-        for asset in assets:
-            definition = asset.get("definition")
+        for asset_node in assets:
+            definition = asset_node.get("definition")
             if definition and definition.get("repository"):
                 location = definition["repository"].get("location")
                 if location and location.get("name") == code_location:
-                    filtered_assets.append(asset)
+                    filtered_assets.append(asset_node)
         assets = filtered_assets
 
     # Initialize counters
@@ -176,9 +176,9 @@ def analyze_asset_health(data: dict[str, Any], code_location: str | None = None)
     }
 
     # Process each asset
-    for asset in assets:
-        asset_key = "/".join(asset["key"]["path"])
-        asset_health = asset.get("assetHealth")
+    for asset_node in assets:
+        asset_key = "/".join(asset_node["key"]["path"])
+        asset_health = asset_node.get("assetHealth")
 
         if not asset_health:
             continue
