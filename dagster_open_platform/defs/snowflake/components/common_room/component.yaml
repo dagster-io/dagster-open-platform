@@ -170,3 +170,187 @@ attributes:
     group_name: "aws_external_tables"
     deps:
       - "aws/{{ schema_from_env() }}/stage_common_room_groups"
+
+---
+
+# Common Room's one-time backfill (all contacts and orgs, activities from Dec 2025),
+# written under backfill/2026-12/ so the data/ tables above don't pick it up.
+# Materialized by hand once the export is complete: no automation condition, and
+# exempt from the global freshness policy.
+type: dagster_open_platform.lib.SnowflakeCreateOrRefreshComponent
+attributes:
+  name: stage_common_room_backfill_activities
+  database_name: "aws"
+  schema_name: "{{ schema_from_env() }}"
+  type: "stage"
+  role: AWS_WRITER
+  options:
+    url: "s3://{{ env('COMMON_ROOM_BUCKET') }}/backfill/2026-12/Activity"
+    storage_integration: "{{ env('COMMON_ROOM_STORAGE_INTEGRATION') }}"
+    directory:
+      enable: true
+    file_format:
+      type: JSON
+      strip_outer_array: true
+      file_extension: ".jsonl"
+  asset_attributes:
+    description: "Snowflake stage for Common Room's one-time Activity backfill."
+    tags:
+      dop/freshness_exempt: "true"
+    group_name: "aws_stages"
+
+---
+
+type: dagster_open_platform.lib.SnowflakeCreateOrRefreshComponent
+attributes:
+  name: stage_common_room_backfill_community_members
+  database_name: "aws"
+  schema_name: "{{ schema_from_env() }}"
+  type: "stage"
+  role: AWS_WRITER
+  options:
+    url: "s3://{{ env('COMMON_ROOM_BUCKET') }}/backfill/2026-12/CommunityMember"
+    storage_integration: "{{ env('COMMON_ROOM_STORAGE_INTEGRATION') }}"
+    directory:
+      enable: true
+    file_format:
+      type: JSON
+      strip_outer_array: true
+      file_extension: ".jsonl"
+  asset_attributes:
+    description: "Snowflake stage for Common Room's one-time CommunityMember backfill."
+    tags:
+      dop/freshness_exempt: "true"
+    group_name: "aws_stages"
+
+---
+
+type: dagster_open_platform.lib.SnowflakeCreateOrRefreshComponent
+attributes:
+  name: stage_common_room_backfill_groups
+  database_name: "aws"
+  schema_name: "{{ schema_from_env() }}"
+  type: "stage"
+  role: AWS_WRITER
+  options:
+    url: "s3://{{ env('COMMON_ROOM_BUCKET') }}/backfill/2026-12/Group"
+    storage_integration: "{{ env('COMMON_ROOM_STORAGE_INTEGRATION') }}"
+    directory:
+      enable: true
+    file_format:
+      type: JSON
+      strip_outer_array: true
+      file_extension: ".jsonl"
+  asset_attributes:
+    description: "Snowflake stage for Common Room's one-time Group backfill."
+    tags:
+      dop/freshness_exempt: "true"
+    group_name: "aws_stages"
+
+---
+
+type: dagster_open_platform.lib.SnowflakeCreateOrRefreshComponent
+attributes:
+  name: ext_common_room_backfill_activities
+  database_name: "aws"
+  schema_name: "{{ schema_from_env() }}"
+  type: "external table"
+  role: AWS_WRITER
+  partition_by: REPLICATION_DATE
+  columns:
+    - name: FILENAME
+      type: VARCHAR
+      as: METADATA$FILENAME
+    # backfill/2026-12/Activity/YYYY/MM/DD/: the date is one level deeper than under data/.
+    - name: REPLICATION_DATE
+      type: DATE
+      as: "cast(split_part(METADATA$FILENAME, '/', 4) || '-' || split_part(METADATA$FILENAME, '/', 5) || '-' || split_part(METADATA$FILENAME, '/', 6) as date)"
+  options:
+    location: "@stage_common_room_backfill_activities"
+    file_format:
+      type: JSON
+      strip_outer_array: true
+      file_extension: ".jsonl"
+    pattern: ".*[.]jsonl"
+    auto_refresh: false
+    refresh_on_create: true
+    comment: "External table for stage stage_common_room_backfill_activities"
+  asset_attributes:
+    description: "Snowflake external table for Common Room's one-time Activity backfill."
+    tags:
+      dop/freshness_exempt: "true"
+    group_name: "aws_external_tables"
+    deps:
+      - "aws/{{ schema_from_env() }}/stage_common_room_backfill_activities"
+
+---
+
+type: dagster_open_platform.lib.SnowflakeCreateOrRefreshComponent
+attributes:
+  name: ext_common_room_backfill_community_members
+  database_name: "aws"
+  schema_name: "{{ schema_from_env() }}"
+  type: "external table"
+  role: AWS_WRITER
+  partition_by: REPLICATION_DATE
+  columns:
+    - name: FILENAME
+      type: VARCHAR
+      as: METADATA$FILENAME
+    # backfill/2026-12/CommunityMember/YYYY/MM/DD/: the date is one level deeper than under data/.
+    - name: REPLICATION_DATE
+      type: DATE
+      as: "cast(split_part(METADATA$FILENAME, '/', 4) || '-' || split_part(METADATA$FILENAME, '/', 5) || '-' || split_part(METADATA$FILENAME, '/', 6) as date)"
+  options:
+    location: "@stage_common_room_backfill_community_members"
+    file_format:
+      type: JSON
+      strip_outer_array: true
+      file_extension: ".jsonl"
+    pattern: ".*[.]jsonl"
+    auto_refresh: false
+    refresh_on_create: true
+    comment: "External table for stage stage_common_room_backfill_community_members"
+  asset_attributes:
+    description: "Snowflake external table for Common Room's one-time CommunityMember backfill."
+    tags:
+      dop/freshness_exempt: "true"
+    group_name: "aws_external_tables"
+    deps:
+      - "aws/{{ schema_from_env() }}/stage_common_room_backfill_community_members"
+
+---
+
+type: dagster_open_platform.lib.SnowflakeCreateOrRefreshComponent
+attributes:
+  name: ext_common_room_backfill_groups
+  database_name: "aws"
+  schema_name: "{{ schema_from_env() }}"
+  type: "external table"
+  role: AWS_WRITER
+  partition_by: REPLICATION_DATE
+  columns:
+    - name: FILENAME
+      type: VARCHAR
+      as: METADATA$FILENAME
+    # backfill/2026-12/Group/YYYY/MM/DD/: the date is one level deeper than under data/.
+    - name: REPLICATION_DATE
+      type: DATE
+      as: "cast(split_part(METADATA$FILENAME, '/', 4) || '-' || split_part(METADATA$FILENAME, '/', 5) || '-' || split_part(METADATA$FILENAME, '/', 6) as date)"
+  options:
+    location: "@stage_common_room_backfill_groups"
+    file_format:
+      type: JSON
+      strip_outer_array: true
+      file_extension: ".jsonl"
+    pattern: ".*[.]jsonl"
+    auto_refresh: false
+    refresh_on_create: true
+    comment: "External table for stage stage_common_room_backfill_groups"
+  asset_attributes:
+    description: "Snowflake external table for Common Room's one-time Group backfill."
+    tags:
+      dop/freshness_exempt: "true"
+    group_name: "aws_external_tables"
+    deps:
+      - "aws/{{ schema_from_env() }}/stage_common_room_backfill_groups"

@@ -15,6 +15,12 @@ from dagster_open_platform.lib.dbt.backfill import DBT_BACKFILL_RUN_TAG, DBT_BAC
 
 global_freshness_policy = FreshnessPolicy.time_window(fail_window=timedelta(hours=36))
 
+# Assets tagged `dop/freshness_exempt` (e.g. one-time backfills loaded by hand) opt out.
+FRESHNESS_EXEMPT_TAG = "dop/freshness_exempt"
+freshness_policy_selection = AssetSelection.all().materializable() - AssetSelection.tag(
+    FRESHNESS_EXEMPT_TAG, "true"
+)
+
 
 @dg.components.definitions
 def defs() -> dg.Definitions:
@@ -26,7 +32,7 @@ def defs() -> dg.Definitions:
         func=lambda spec: apply_freshness_policy(
             spec, global_freshness_policy, overwrite_existing=False
         ),
-        selection=AssetSelection.all().materializable(),
+        selection=freshness_policy_selection,
     )
 
     return dg.Definitions.merge(
