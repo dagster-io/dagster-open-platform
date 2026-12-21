@@ -1,5 +1,7 @@
+import dagster as dg
 from dagster_open_platform.defs.sling.py.checks import (
     MAX_LAG_HOURS,
+    _build_row_cap_check,
     _capped_loads,
     _lag_check_result,
     _row_cap_check_result,
@@ -44,3 +46,27 @@ def test_build_checks_covers_expected_streams() -> None:
         "sling/cloud_product_shard1/runs": {"newest_row_is_recent"},
         "sling/cloud_product/audit_log": both,
     }
+
+
+def _run_row_cap_check(row_counts: list[int]) -> dg.AssetCheckResult:
+    asset_key = dg.AssetKey(["sling", "cloud_product", "run_tags"])
+    check = _build_row_cap_check(asset_key, row_cap=100)
+    with dg.instance_for_test() as instance:
+        for row_count in row_counts:
+            instance.report_runless_asset_event(
+                dg.AssetMaterialization(asset_key, metadata={"dagster/row_count": row_count})
+            )
+        result = check(dg.build_asset_check_context(instance=instance))
+    assert isinstance(result, dg.AssetCheckResult)
+    return result
+
+
+def test_row_cap_check_reads_row_counts_from_materializations() -> None:
+    # Materialized oldest first, so each load adds exactly the cap.
+    capped = _run_row_cap_check([100, 200, 300])
+    assert not capped.passed
+    assert capped.metadata["consecutive_capped_loads"].value == 2
+
+    under_cap = _run_row_cap_check([100, 150, 220])
+    assert under_cap.passed
+    assert under_cap.metadata["loads_with_row_count"].value == 3

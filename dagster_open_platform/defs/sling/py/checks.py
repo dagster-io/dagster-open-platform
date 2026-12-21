@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 import dagster as dg
+from dagster._core.definitions.metadata import TableMetadataSet
 from dagster.components import definitions
 from dagster_open_platform.utils.environment_helpers import (
     get_environment,
@@ -148,7 +149,7 @@ def _build_row_cap_check(asset_key: dg.AssetKey, row_cap: int) -> dg.AssetChecks
         for record in records:
             materialization = record.asset_materialization
             row_count = (
-                dg.TableMetadataSet.extract(materialization.metadata).row_count
+                TableMetadataSet.extract(materialization.metadata).row_count
                 if materialization
                 else None
             )
