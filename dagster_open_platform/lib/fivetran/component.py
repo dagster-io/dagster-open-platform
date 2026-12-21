@@ -111,6 +111,7 @@ class FivetranWorkspaceModel(Model):
     api_key: str
     api_secret: str
     account_id: str
+    disable_schedule_on_trigger: bool
 
 
 class FivetranComponent(Component, Model, Resolvable):

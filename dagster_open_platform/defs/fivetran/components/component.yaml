@@ -6,6 +6,8 @@ attributes:
     account_id: "{{ env('FIVETRAN_ACCOUNT_ID') }}"
     api_key: "{{ env('FIVETRAN_API_KEY') }}"
     api_secret: "{{ env('FIVETRAN_API_SECRET') }}"
+    # Dagster triggers every sync; keep connectors off Fivetran's own schedule.
+    disable_schedule_on_trigger: true
   translation:
     key: "fivetran/{{ props.table.replace('.', '/') }}"
     group_name: "{{ group_from_db_and_schema(props) }}"
