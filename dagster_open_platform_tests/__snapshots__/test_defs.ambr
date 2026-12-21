@@ -614,7 +614,6 @@
     'sandbox//common_room_groups',
     'sandbox//contacts',
     'sandbox//conversion_events',
-    'sandbox//country_codes',
     'sandbox//credit_utilization',
     'sandbox//credit_utilization_forecast',
     'sandbox//current_credit_utilization',
@@ -942,7 +941,6 @@
     'sandbox//sync_salesforce_account',
     'sandbox//sync_salesforce_opportunity',
     'sandbox//telemetry_events',
-    'sandbox//telemetry_example_map',
     'sandbox//time_spine',
     'sandbox//title_mappings',
     'sandbox//usage_metrics_daily',
@@ -35863,186 +35861,6 @@
         'dagster/kind/dbt': '',
         'dagster/kind/snowflake': '',
         'model': '',
-      }),
-    }),
-    dict({
-      'deps': list([
-      ]),
-      'description': '''
-        Basic country information
-        
-        #### Raw SQL:
-        ```sql
-        
-        ```
-      ''',
-      'group_name': 'public',
-      'key': 'sandbox//country_codes',
-      'metadata': dict({
-        'dagster-dbt/materialization_type': 'seed',
-        'dagster/column_schema': TableSchema(
-          columns=list([
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='name',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='alpha_2',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='alpha_3',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='country_code',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='iso_3166_2',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='region',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='sub_region',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='intermediate_region',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='region_code',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='sub_region_code',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='intermediate_region_code',
-              tags=dict({
-              }),
-              type='?',
-            ),
-          ]),
-          constraints=TableConstraints(
-            other=list([
-            ]),
-          ),
-        ),
-        'dagster/table_name': 'sandbox.country_codes',
-        'dagster_dbt/dagster_dbt_translator': CustomDagsterDbtTranslator(
-          settings=DagsterDbtTranslatorSettings(enable_asset_checks=True, enable_duplicate_source_asset_keys=False, enable_code_references=True, enable_dbt_selection_by_name=False, enable_source_tests_as_checks=False),
-        ),
-        'dagster_dbt/unique_id': 'seed.dagster_open_platform.country_codes',
-      }),
-      'owners': list([
-      ]),
-      'tags': dict({
-        'dagster/kind/dbt': '',
-        'dagster/kind/snowflake': '',
-        'seed': '',
       }),
     }),
     dict({
@@ -76588,69 +76406,6 @@
     }),
     dict({
       'deps': list([
-      ]),
-      'description': '''
-        Mapping of code_location_hash to code location example names
-        
-        #### Raw SQL:
-        ```sql
-        
-        ```
-      ''',
-      'group_name': 'public',
-      'key': 'sandbox//telemetry_example_map',
-      'metadata': dict({
-        'dagster-dbt/materialization_type': 'seed',
-        'dagster/column_schema': TableSchema(
-          columns=list([
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='code_location_hash',
-              tags=dict({
-              }),
-              type='?',
-            ),
-            TableColumn(
-              constraints=TableColumnConstraints(
-                nullable=True,
-                other=list([
-                ]),
-                unique=False,
-              ),
-              description='',
-              name='code_location_name',
-              tags=dict({
-              }),
-              type='?',
-            ),
-          ]),
-          constraints=TableConstraints(
-            other=list([
-            ]),
-          ),
-        ),
-        'dagster/table_name': 'sandbox.telemetry_example_map',
-        'dagster_dbt/dagster_dbt_translator': CustomDagsterDbtTranslator(
-          settings=DagsterDbtTranslatorSettings(enable_asset_checks=True, enable_duplicate_source_asset_keys=False, enable_code_references=True, enable_dbt_selection_by_name=False, enable_source_tests_as_checks=False),
-        ),
-        'dagster_dbt/unique_id': 'seed.dagster_open_platform.telemetry_example_map',
-      }),
-      'owners': list([
-      ]),
-      'tags': dict({
-        'dagster/kind/dbt': '',
-        'dagster/kind/snowflake': '',
-        'seed': '',
-      }),
-    }),
-    dict({
-      'deps': list([
         AssetDep(
           asset_key=AssetKey(
             parts=tuple(
@@ -90665,7 +90420,6 @@
         'sandbox//common_room_groups',
         'sandbox//contacts',
         'sandbox//conversion_events',
-        'sandbox//country_codes',
         'sandbox//credit_utilization',
         'sandbox//credit_utilization_forecast',
         'sandbox//current_credit_utilization',
@@ -90993,7 +90747,6 @@
         'sandbox//sync_salesforce_account',
         'sandbox//sync_salesforce_opportunity',
         'sandbox//telemetry_events',
-        'sandbox//telemetry_example_map',
         'sandbox//time_spine',
         'sandbox//title_mappings',
         'sandbox//usage_metrics_daily',
@@ -91389,7 +91142,6 @@
         'sandbox//common_room_groups',
         'sandbox//contacts',
         'sandbox//conversion_events',
-        'sandbox//country_codes',
         'sandbox//credit_utilization',
         'sandbox//credit_utilization_forecast',
         'sandbox//current_credit_utilization',
@@ -91717,7 +91469,6 @@
         'sandbox//sync_salesforce_account',
         'sandbox//sync_salesforce_opportunity',
         'sandbox//telemetry_events',
-        'sandbox//telemetry_example_map',
         'sandbox//time_spine',
         'sandbox//title_mappings',
         'sandbox//usage_metrics_daily',
@@ -92028,7 +91779,6 @@
         'sandbox//common_room_groups',
         'sandbox//contacts',
         'sandbox//conversion_events',
-        'sandbox//country_codes',
         'sandbox//credit_utilization',
         'sandbox//credit_utilization_forecast',
         'sandbox//current_credit_utilization',
@@ -92353,7 +92103,6 @@
         'sandbox//sync_salesforce_account',
         'sandbox//sync_salesforce_opportunity',
         'sandbox//telemetry_events',
-        'sandbox//telemetry_example_map',
         'sandbox//time_spine',
         'sandbox//title_mappings',
         'sandbox//usage_metrics_daily',
@@ -92739,7 +92488,6 @@
         'sandbox//common_room_groups',
         'sandbox//contacts',
         'sandbox//conversion_events',
-        'sandbox//country_codes',
         'sandbox//credit_utilization',
         'sandbox//credit_utilization_forecast',
         'sandbox//current_credit_utilization',
@@ -93064,7 +92812,6 @@
         'sandbox//sync_salesforce_account',
         'sandbox//sync_salesforce_opportunity',
         'sandbox//telemetry_events',
-        'sandbox//telemetry_example_map',
         'sandbox//time_spine',
         'sandbox//title_mappings',
         'sandbox//usage_metrics_daily',
