@@ -124,21 +124,6 @@ vars:
   # 48h therefore captures all but ~62 rows/month (0.0000035%). Must stay under
   # the 7 day incremental_predicates window or re-read rows insert as duplicates.
   streamline_events_lookback_hours: 48
-  stripe_source:
-    stripe_database: FIVETRAN
-    stripe_schema: STRIPE_PROD
-    using_invoices: true
-    using_credit_notes: false
-    using_payment_method: true
-    using_subscriptions: true
-    stripe__subscription_history: true
-    using_livemode: true
-    using_invoice_line_sub_filter: false
-  stripe:
-    stripe__subscription_history: true
-    stripe_database: FIVETRAN
-    stripe_schema: STRIPE_PROD
-    stripe_timezone: "America/Los_Angeles"
 
 query-comment:
   # must match the python implementation
