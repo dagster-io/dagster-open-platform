@@ -251,6 +251,18 @@ def _connection_setup_tests_schedule(
 
 
 _MAX_ERROR_BODY_CHARS = 500
+_TIMEOUT_TEST_TITLE = "Integration timeout"
+_FAILED_TEST_STATUSES = ("FAILED", "JOB_FAILED")
+
+
+def _only_timed_out(response) -> bool:
+    if not response.ok:
+        return False
+    setup_tests = response.json().get("data", {}).get("setup_tests") or []
+    failed_titles = {
+        test.get("title") for test in setup_tests if test.get("status") in _FAILED_TEST_STATUSES
+    }
+    return failed_titles == {_TIMEOUT_TEST_TITLE}
 
 
 def _execute_connection_setup_tests(
@@ -263,6 +275,14 @@ def _execute_connection_setup_tests(
     body = json.dumps(
         {"trust_certificates": True, "trust_fingerprints": True},
     )
+
+    def request_setup_tests(connector_id: str):
+        return client._make_request(  # noqa: SLF001
+            method="POST",
+            endpoint=f"connections/{connector_id}/test",
+            data=body,
+        )
+
     failures = []
     for connector_id, connector in data.connectors_by_id.items():
         label = f"Connection {connector.name} ({connector_id})"
@@ -271,11 +291,14 @@ def _execute_connection_setup_tests(
             continue
         # One connector's request or parse error shouldn't hide the rest of the results.
         try:
-            response = client._make_request(  # noqa: SLF001
-                method="POST",
-                endpoint=f"connections/{connector_id}/test",
-                data=body,
-            )
+            response = request_setup_tests(connector_id)
+            # A failed test marks the connector broken in Fivetran until a later test passes.
+            if _only_timed_out(response):
+                context.log.info(f"{label} setup test timed out, retrying once")
+                retry_response = request_setup_tests(connector_id)
+                # A conflict has no test results, so keep the timeout to report it below.
+                if retry_response.status_code != HTTPStatus.CONFLICT:
+                    response = retry_response
             # 409 means a sync or setup test is already running on the connector.
             if response.status_code == HTTPStatus.CONFLICT:
                 context.log.warning(f"{label} skipped: Fivetran returned 409 Conflict")
@@ -297,11 +320,15 @@ def _execute_connection_setup_tests(
                 test_name = test.get("title", "Unknown test")
                 test_status = test.get("status", "Unknown")
 
-                if test_status in ("FAILED", "JOB_FAILED"):
+                if test_status in _FAILED_TEST_STATUSES:
                     details = test["details"] if test.get("details") else ""
                     message = f"{label} setup test '{test_name}' {test_status}: {test.get('message', '')} {details}"
                     # Fivetran reschedules rate-limited connectors itself, so this isn't a setup problem.
                     if "rate limit" in test.get("message", "").lower():
+                        context.log.warning(message)
+                        continue
+                    # Timeouts come from Fivetran's side and don't point to a setup problem.
+                    if test_name == _TIMEOUT_TEST_TITLE:
                         context.log.warning(message)
                         continue
                     context.log.error(message)

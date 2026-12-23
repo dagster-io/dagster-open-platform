@@ -12,13 +12,14 @@ from dagster_open_platform.lib.fivetran.component import (
 
 
 def _response(
-    status_code: int = 200, test_status: str = "PASSED", message: str = "bad"
+    status_code: int = 200,
+    test_status: str = "PASSED",
+    message: str = "bad",
+    title: str = "Connecting",
 ) -> MagicMock:
     response = MagicMock(status_code=status_code, ok=status_code < 400, text="error body")
     response.json.return_value = {
-        "data": {
-            "setup_tests": [{"title": "Connecting", "status": test_status, "message": message}]
-        }
+        "data": {"setup_tests": [{"title": title, "status": test_status, "message": message}]}
     }
     return response
 
@@ -92,6 +93,70 @@ def test_setup_tests_warn_on_rate_limits():
     _execute_connection_setup_tests(context, workspace, set())
 
     assert "(sheets) setup test 'Connecting' FAILED" in context.log.warning.call_args.args[0]
+
+
+def _timeout_response() -> MagicMock:
+    return _response(
+        test_status="FAILED", message="Operation timeout.", title="Integration timeout"
+    )
+
+
+def _run_with_response_sequence(*responses: MagicMock | Exception) -> tuple[MagicMock, MagicMock]:
+    workspace = _workspace({"slow": _response()})
+    make_request = workspace.get_client.return_value._make_request  # noqa: SLF001
+    make_request.side_effect = list(responses)
+    context = MagicMock()
+    _execute_connection_setup_tests(context, workspace, set())
+    return context, make_request
+
+
+def test_setup_tests_retry_timeout_once():
+    context, make_request = _run_with_response_sequence(_timeout_response(), _response())
+
+    assert make_request.call_count == 2
+    context.log.warning.assert_not_called()
+
+
+def test_setup_tests_warn_on_repeated_timeout():
+    context, make_request = _run_with_response_sequence(_timeout_response(), _timeout_response())
+
+    assert make_request.call_count == 2
+    assert "(slow) setup test 'Integration timeout' FAILED" in context.log.warning.call_args.args[0]
+
+
+def test_setup_tests_fail_when_retry_finds_a_real_failure():
+    with pytest.raises(dg.Failure, match=r"\(slow\) setup test 'Connecting' FAILED"):
+        _run_with_response_sequence(_timeout_response(), _response(test_status="FAILED"))
+
+
+def test_setup_tests_warn_on_timeout_when_retry_conflicts():
+    context, make_request = _run_with_response_sequence(
+        _timeout_response(), _response(status_code=409)
+    )
+
+    assert make_request.call_count == 2
+    assert "(slow) setup test 'Integration timeout' FAILED" in context.log.warning.call_args.args[0]
+
+
+def test_setup_tests_fail_when_retry_request_fails():
+    with pytest.raises(dg.Failure, match=r"\(slow\) request failed: HTTP 500"):
+        _run_with_response_sequence(_timeout_response(), _response(status_code=500))
+
+
+def test_setup_tests_fail_when_retry_raises():
+    with pytest.raises(dg.Failure, match=r"\(slow\) request failed: ConnectionError"):
+        _run_with_response_sequence(_timeout_response(), ConnectionError("reset"))
+
+
+def test_setup_tests_keep_real_failure_reported_with_timeout():
+    response = _timeout_response()
+    response.json.return_value["data"]["setup_tests"].append(
+        {"title": "Connecting", "status": "FAILED", "message": "bad credentials"}
+    )
+
+    # A retry would exhaust the sequence and report a StopIteration request failure instead.
+    with pytest.raises(dg.Failure, match=r"\(slow\) setup test 'Connecting' FAILED"):
+        _run_with_response_sequence(response)
 
 
 def test_setup_tests_continue_after_request_error():
