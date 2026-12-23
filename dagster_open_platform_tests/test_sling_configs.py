@@ -52,6 +52,24 @@ def _copied_names(config: dict[str, Any] | None) -> list[str]:
     return listed + queried
 
 
+def _query_columns(sql: str) -> list[str]:
+    """Names of the columns a query's outer `select` returns, in order."""
+    body = re.sub(r"--[^\n]*", "", sql).strip()
+    body = re.sub(r"^select\s+", "", body, flags=re.IGNORECASE)
+    items, depth, current = [], 0, ""
+    for word in re.split(r"(\(|\)|,|\s+)", body):
+        if depth == 0 and word.lower() == "from":
+            break
+        depth += {"(": 1, ")": -1}.get(word, 0)
+        if word == "," and depth == 0:
+            items.append(current)
+            current = ""
+        else:
+            current += word
+    items.append(current)
+    return [re.split(r"\s+as\s+|\.", item.strip(), flags=re.IGNORECASE)[-1] for item in items]
+
+
 # Some columns are left out on purpose. Check why before adding one here or to the config.
 @pytest.mark.parametrize(
     ("stream", "columns"),
@@ -106,6 +124,33 @@ def test_alert_policies_queries_keep_only_notification_type() -> None:
         "jsonb_build_object('__class__', parsed.policy -> 'notification_service' -> '__class__')"
         in main
     )
+
+
+# Some columns are left out on purpose. Check why before adding one here or to the config.
+ORGANIZATIONS_COLUMNS = [
+    "id",
+    "public_id",
+    "name",
+    "status",
+    "status_changed_at",
+    "region",
+    "plan_type",
+    "internal",
+    "organization_metadata",
+    "create_timestamp",
+    "update_timestamp",
+]
+
+
+# Only the SAML marker that dbt reads is copied from the organization metadata.
+def test_organizations_query_keeps_only_saml_marker() -> None:
+    sql = _replication_config(CLOUD_PRODUCT_CONFIGS / "xregion/low_volume.yaml")["streams"][
+        "public.organizations"
+    ]["sql"]
+
+    assert _query_columns(sql) == ORGANIZATIONS_COLUMNS
+    assert "organization_settings" not in sql
+    assert re.search(r"jsonb_build_object\(\s*'saml_metadata'", sql)
 
 
 @pytest.mark.parametrize(
@@ -198,3 +243,19 @@ def test_copied_names(config: dict[str, Any] | None, names: list[str]) -> None:
 )
 def test_credential_name(name: str, is_credential: bool) -> None:
     assert bool(CREDENTIAL_NAME.search(name)) == is_credential
+
+
+@pytest.mark.parametrize(
+    ("sql", "columns"),
+    [
+        ("select id, name from t", ["id", "name"]),
+        ("select t.id, f(a, b) as c from t", ["id", "c"]),
+        (
+            "select\n  id, -- the key\n  case when x then 1 end as flag\nfrom t where y",
+            ["id", "flag"],
+        ),
+        ("select id, (select 1 from u) as one from t", ["id", "one"]),
+    ],
+)
+def test_query_columns(sql: str, columns: list[str]) -> None:
+    assert _query_columns(sql) == columns

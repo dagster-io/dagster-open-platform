@@ -82079,6 +82079,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -82364,6 +82395,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -82666,6 +82728,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -83246,6 +83339,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -83531,6 +83655,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -83816,6 +83971,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -84198,6 +84384,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -84483,6 +84700,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -84768,6 +85016,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -85058,6 +85337,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -85344,6 +85654,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -85651,6 +85992,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -86199,6 +86571,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -86485,6 +86888,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -86771,6 +87205,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -87057,6 +87522,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -87342,6 +87838,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -87749,6 +88276,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -88034,6 +88592,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
@@ -88410,6 +88999,37 @@
                   'asset_key': 'sling.cloud_product.organizations',
                 }),
               }),
+              'sql': '''
+                select
+                  id,
+                  public_id,
+                  name,
+                  status,
+                  status_changed_at,
+                  region,
+                  plan_type,
+                  internal,
+                  case
+                    when parsed.metadata -> 'saml_metadata' is not null then jsonb_build_object(
+                      'saml_metadata',
+                      case
+                        when jsonb_typeof(parsed.metadata -> 'saml_metadata') = 'null' then 'null'::jsonb
+                        else 'true'::jsonb
+                      end
+                    )::text
+                  end as organization_metadata,
+                  create_timestamp,
+                  update_timestamp
+                from public.organizations
+                cross join lateral (
+                  select
+                    case
+                      when pg_input_is_valid(organization_metadata, 'jsonb') then organization_metadata::jsonb
+                    end as metadata
+                ) as parsed
+                where {incremental_where_cond}
+
+              ''',
               'update_key': 'update_timestamp',
             }),
             'public.permissions': dict({
