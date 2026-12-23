@@ -25,7 +25,6 @@ dependencies = [
     "dagster-gcp",
     "dagster-pandas",
     "dagster-shared",
-    "dagster-slack",
     "dagster-sling",
     "dagster-snowflake",
     # community integrations

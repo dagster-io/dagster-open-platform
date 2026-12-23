@@ -900,7 +900,6 @@
     'sandbox//stg_segment_web__hubspot_form_submit',
     'sandbox//stg_segment_web__identifies',
     'sandbox//stg_segment_web__pages',
-    'sandbox//stg_slack__member_metrics',
     'sandbox//stg_snapshot__hubspot_company',
     'sandbox//stg_snapshot__salesforce_account',
     'sandbox//stg_snapshot__salesforce_opportunities',
@@ -1007,7 +1006,6 @@
     'shard1/public/repository_locations_data',
     'shard1/public/run_tags',
     'shard1/public/runs',
-    'slack/dagster/member_metrics',
     'sling/cloud_product/alert_policies',
     'sling/cloud_product/alerts',
     'sling/cloud_product/alerts_alert_policies_new',
@@ -71707,61 +71705,6 @@
         AssetDep(
           asset_key=AssetKey(
             parts=tuple(
-              'slack',
-              'dagster',
-              'member_metrics',
-            ),
-          ),
-          partition_mapping=None,
-        ),
-      ]),
-      'description': '''
-        dbt model stg_slack__member_metrics
-        
-        #### Raw SQL:
-        ```sql
-            select
-                to_timestamp(ds, 9) as ds,
-                channels_count,
-                full_members_count,
-                claimed_full_members_count,
-                readers_count_1d as daily_active_members,
-                writers_count_1d as daily_active_posters,
-                readers_count_7d as weekly_active_members,
-                writers_count_7d as weekly_active_posters,
-                messages_count
-            from {{ source('slack', 'member_metrics') }}
-            order by 1
-        ```
-      ''',
-      'group_name': 'staging_slack',
-      'key': 'sandbox//stg_slack__member_metrics',
-      'metadata': dict({
-        'dagster-dbt/materialization_type': 'view',
-        'dagster/table_name': 'sandbox.stg_slack__member_metrics',
-        'dagster_dbt/dagster_dbt_translator': CustomDagsterDbtTranslator(
-          settings=DagsterDbtTranslatorSettings(enable_asset_checks=True, enable_duplicate_source_asset_keys=False, enable_code_references=True, enable_dbt_selection_by_name=False, enable_source_tests_as_checks=False),
-        ),
-        'dagster_dbt/unique_id': 'model.dagster_open_platform.stg_slack__member_metrics',
-        'url': UrlMetadataValue(
-          url='https://app.snowflake.com/ax61354/na94824/#/data/databases/PURINA/schemas//table/STG_SLACK__MEMBER_METRICS',
-        ),
-      }),
-      'owners': list([
-        'nickroach@dagsterlabs.com',
-        'team:data',
-      ]),
-      'tags': dict({
-        'dagster/kind/dbt': '',
-        'dagster/kind/snowflake': '',
-        'model': '',
-      }),
-    }),
-    dict({
-      'deps': list([
-        AssetDep(
-          asset_key=AssetKey(
-            parts=tuple(
               'sandbox',
               'snapshots',
               'hubspot_company_daily_snapshot',
@@ -81855,74 +81798,6 @@
     }),
     dict({
       'automation_condition': AndAutomationCondition(
-        label='on_cron(0 0 * * *, UTC)',
-        operands=list([
-          InLatestTimeWindowCondition(
-            label=None,
-            serializable_lookback_timedelta=None,
-          ),
-          SinceCondition(
-            label=None,
-            reset_condition=OrAutomationCondition(
-              label='handled',
-              operands=list([
-                NewlyRequestedCondition(
-                  label=None,
-                ),
-                NewlyUpdatedCondition(
-                  label=None,
-                ),
-                InitialEvaluationCondition(
-                  label=None,
-                ),
-              ]),
-            ),
-            trigger_condition=CronTickPassedCondition(
-              cron_schedule='0 0 * * *',
-              cron_timezone='UTC',
-              label=None,
-            ),
-          ),
-          AllDepsCondition(
-            allow_selection=None,
-            ignore_selection=None,
-            label='all_deps_updated_since_cron(0 0 * * *, UTC)',
-            operand=OrAutomationCondition(
-              label=None,
-              operands=list([
-                SinceCondition(
-                  label=None,
-                  reset_condition=CronTickPassedCondition(
-                    cron_schedule='0 0 * * *',
-                    cron_timezone='UTC',
-                    label=None,
-                  ),
-                  trigger_condition=NewlyUpdatedCondition(
-                    label=None,
-                  ),
-                ),
-                WillBeRequestedCondition(
-                  label=None,
-                ),
-              ]),
-            ),
-          ),
-        ]),
-      ),
-      'deps': list([
-      ]),
-      'description': 'Slack Stats, which includes number of members by day',
-      'group_name': 'slack',
-      'key': 'slack/dagster/member_metrics',
-      'metadata': dict({
-      }),
-      'owners': list([
-      ]),
-      'tags': dict({
-      }),
-    }),
-    dict({
-      'automation_condition': AndAutomationCondition(
         label=None,
         operands=list([
           CronTickPassedCondition(
@@ -90706,7 +90581,6 @@
         'sandbox//stg_segment_web__hubspot_form_submit',
         'sandbox//stg_segment_web__identifies',
         'sandbox//stg_segment_web__pages',
-        'sandbox//stg_slack__member_metrics',
         'sandbox//stg_snapshot__hubspot_company',
         'sandbox//stg_snapshot__salesforce_account',
         'sandbox//stg_snapshot__salesforce_opportunities',
@@ -90813,7 +90687,6 @@
         'shard1/public/repository_locations_data',
         'shard1/public/run_tags',
         'shard1/public/runs',
-        'slack/dagster/member_metrics',
         'sling/cloud_product/alert_policies',
         'sling/cloud_product/alerts',
         'sling/cloud_product/alerts_alert_policies_new',
@@ -91428,7 +91301,6 @@
         'sandbox//stg_segment_web__hubspot_form_submit',
         'sandbox//stg_segment_web__identifies',
         'sandbox//stg_segment_web__pages',
-        'sandbox//stg_slack__member_metrics',
         'sandbox//stg_snapshot__hubspot_company',
         'sandbox//stg_snapshot__salesforce_account',
         'sandbox//stg_snapshot__salesforce_opportunities',
@@ -91529,7 +91401,6 @@
         'shard1/public/repository_locations_data',
         'shard1/public/run_tags',
         'shard1/public/runs',
-        'slack/dagster/member_metrics',
         'sling/cloud_product/alert_policies',
         'sling/cloud_product/alerts',
         'sling/cloud_product/alerts_alert_policies_new',
@@ -92062,7 +91933,6 @@
         'sandbox//stg_segment_web__hubspot_form_submit',
         'sandbox//stg_segment_web__identifies',
         'sandbox//stg_segment_web__pages',
-        'sandbox//stg_slack__member_metrics',
         'sandbox//stg_snapshot__hubspot_company',
         'sandbox//stg_snapshot__salesforce_account',
         'sandbox//stg_snapshot__salesforce_opportunities',
@@ -92168,7 +92038,6 @@
         'shard1/public/repository_locations_data',
         'shard1/public/run_tags',
         'shard1/public/runs',
-        'slack/dagster/member_metrics',
         'sling/cloud_product/alert_policies',
         'sling/cloud_product/alerts',
         'sling/cloud_product/alerts_alert_policies_new',
@@ -92771,7 +92640,6 @@
         'sandbox//stg_segment_web__hubspot_form_submit',
         'sandbox//stg_segment_web__identifies',
         'sandbox//stg_segment_web__pages',
-        'sandbox//stg_slack__member_metrics',
         'sandbox//stg_snapshot__hubspot_company',
         'sandbox//stg_snapshot__salesforce_account',
         'sandbox//stg_snapshot__salesforce_opportunities',
@@ -92872,7 +92740,6 @@
         'shard1/public/repository_locations_data',
         'shard1/public/run_tags',
         'shard1/public/runs',
-        'slack/dagster/member_metrics',
         'sling/cloud_product/alert_policies',
         'sling/cloud_product/alerts',
         'sling/cloud_product/alerts_alert_policies_new',
