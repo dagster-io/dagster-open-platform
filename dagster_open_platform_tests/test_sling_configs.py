@@ -1,0 +1,183 @@
+import re
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+from dagster_open_platform.lib.sling.cloud_product_ingest import ProdDbReplicationsSlingTranslator
+from dagster_open_platform.lib.sling.utils import build_sling_assets
+from dagster_sling.asset_decorator import METADATA_KEY_REPLICATION_CONFIG
+
+# The US and EU replications both load these files.
+CLOUD_PRODUCT_CONFIGS = (
+    Path(__file__).parents[1] / "dagster_open_platform/defs/sling/configs/cloud_product"
+)
+
+# Column names that usually hold credentials, which analytics doesn't need.
+CREDENTIAL_NAME = re.compile(
+    r"token|secret|passw(or)?d|^pwd$|credential|jwt|authorization|cookie|bearer|webhook_?url"
+    r"|(api|access|private|signing|encryption|ssh|client)_?key",
+    re.IGNORECASE,
+)
+
+# The table a query reads from, which isn't a copied column.
+SQL_TABLE_REFERENCE = re.compile(r"\b(from|join)\s+[\w.\"]+", re.IGNORECASE)
+
+
+@cache
+def _replication_config(config_path: Path) -> dict[str, Any]:
+    """The replication config that Sling runs with, as built from a config file."""
+    assets, _ = build_sling_assets(
+        name=config_path.stem,
+        config_path=config_path,
+        translator=ProdDbReplicationsSlingTranslator(),
+    )
+    return next(iter(assets.specs)).metadata[METADATA_KEY_REPLICATION_CONFIG]
+
+
+def _select_names(config: dict[str, Any] | None) -> list[str]:
+    """A stream or defaults config's `select` entries, whether written as a list or a string."""
+    select = (config or {}).get("select")
+    if select is None:
+        return []
+    entries = select.split(",") if isinstance(select, str) else select
+    return [str(entry).strip() for entry in entries if str(entry).strip()]
+
+
+def _copied_names(config: dict[str, Any] | None) -> list[str]:
+    """Names a stream or defaults config lists in `select`, or uses in its `sql` query."""
+    listed = [name for name in _select_names(config) if not name.startswith("-")]
+    sql = (config or {}).get("sql")
+    queried = re.findall(r"\w+", SQL_TABLE_REFERENCE.sub(" ", sql)) if sql is not None else []
+    return listed + queried
+
+
+# Some columns are left out on purpose. Check why before adding one here or to the config.
+@pytest.mark.parametrize(
+    ("stream", "columns"),
+    [
+        (
+            "public.serverless_agents",
+            [
+                "id",
+                "organization_id",
+                "vpc_id",
+                "cloudformation_stack_id",
+                "status",
+                "create_timestamp",
+                "update_timestamp",
+            ],
+        ),
+        (
+            "public.session_tokens",
+            [
+                "id",
+                "user_id",
+                "organization_id",
+                "oauth_provider",
+                "expiry",
+                "revoked",
+                "revoked_by",
+                "revoke_timestamp",
+                "create_timestamp",
+                "update_timestamp",
+            ],
+        ),
+    ],
+)
+def test_sling_copies_only_listed_columns(stream: str, columns: list[str]) -> None:
+    config = _replication_config(CLOUD_PRODUCT_CONFIGS / "main/low_volume.yaml")
+
+    assert config["streams"][stream]["select"] == columns
+
+
+@pytest.mark.parametrize(
+    "config_path",
+    sorted(CLOUD_PRODUCT_CONFIGS.glob("*/*.yaml")),
+    ids=lambda path: f"{path.parent.name}/{path.name}",
+)
+def test_sling_copies_no_credential_names(config_path: Path) -> None:
+    config = _replication_config(config_path)
+    copied = [("defaults", name) for name in _copied_names(config.get("defaults"))] + [
+        (stream, name)
+        for stream, stream_config in config["streams"].items()
+        for name in _copied_names(stream_config)
+    ]
+
+    assert not [(where, name) for where, name in copied if CREDENTIAL_NAME.search(name)]
+
+
+# A `select` of only `-name` exclusions, or one with `*`, copies every other column, new ones too.
+@pytest.mark.parametrize(
+    "config_path",
+    sorted(CLOUD_PRODUCT_CONFIGS.glob("*/*.yaml")),
+    ids=lambda path: f"{path.parent.name}/{path.name}",
+)
+def test_sling_selects_name_their_columns(config_path: Path) -> None:
+    config = _replication_config(config_path)
+    selects = {"defaults": _select_names(config.get("defaults"))} | {
+        stream: _select_names(stream_config) for stream, stream_config in config["streams"].items()
+    }
+
+    assert not [
+        where
+        for where, select in selects.items()
+        if "*" in select or (select and all(name.startswith("-") for name in select))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("config", "names"),
+    [
+        (None, []),
+        ({"select": None}, []),
+        ({"select": ["id", "-example_secret"]}, ["id", "-example_secret"]),
+        ({"select": "-example_secret, -other"}, ["-example_secret", "-other"]),
+        ({"select": "-example_secret,, -other,"}, ["-example_secret", "-other"]),
+        ({"select": [" -example_secret ", 123]}, ["-example_secret", "123"]),
+    ],
+)
+def test_select_names(config: dict[str, Any] | None, names: list[str]) -> None:
+    assert _select_names(config) == names
+
+
+@pytest.mark.parametrize(
+    ("config", "names"),
+    [
+        (None, []),
+        ({"select": None}, []),
+        ({"select": ["id", "-example_secret"]}, ["id"]),
+        ({"select": "id, example_secret"}, ["id", "example_secret"]),
+        ({"sql": "select id, status from public.example_tokens"}, ["select", "id", "status"]),
+        (
+            {"sql": "select id from example join example_secrets using (id)"},
+            ["select", "id", "using", "id"],
+        ),
+    ],
+)
+def test_copied_names(config: dict[str, Any] | None, names: list[str]) -> None:
+    assert _copied_names(config) == names
+
+
+@pytest.mark.parametrize(
+    ("name", "is_credential"),
+    [
+        ("auth_token", True),
+        ("refreshToken", True),
+        ("example_secret", True),
+        ("password_hash", True),
+        ("apiKey", True),
+        ("access_key_id", True),
+        ("jwt", True),
+        ("authorization_header", True),
+        ("session_cookie", True),
+        ("slack_webhook_url", True),
+        ("ssh_key", True),
+        ("oauth_provider", False),
+        ("entry_key", False),
+        ("asset_key", False),
+        ("revoke_timestamp", False),
+    ],
+)
+def test_credential_name(name: str, is_credential: bool) -> None:
+    assert bool(CREDENTIAL_NAME.search(name)) == is_credential

@@ -31,12 +31,33 @@ streams:
   
   public.serverless_agents: 
     update_key: update_timestamp
+    # Listed so new columns aren't copied by default. Some are left out on purpose.
+    select:
+      - id
+      - organization_id
+      - vpc_id
+      - cloudformation_stack_id
+      - status
+      - create_timestamp
+      - update_timestamp
     meta:
       dagster:
         asset_key: sling.cloud_product.serverless_agents
   
   public.session_tokens: 
     update_key: update_timestamp
+    # Listed so new columns aren't copied by default. Some are left out on purpose.
+    select:
+      - id
+      - user_id
+      - organization_id
+      - oauth_provider
+      - expiry
+      - revoked
+      - revoked_by
+      - revoke_timestamp
+      - create_timestamp
+      - update_timestamp
     meta:
       dagster:
         asset_key: sling.cloud_product.session_tokens
