@@ -160,8 +160,13 @@ def test_organizations_query_keeps_only_saml_marker() -> None:
     assert re.search(r"jsonb_build_object\(\s*'saml_metadata'", sql)
 
 
-# These events store credentials in their metadata, so it's never copied.
-EVENT_TYPES_WITHOUT_METADATA = {"MODIFY_ALERT_POLICIES", "UPDATE_INTERNAL_ORGANIZATION_SETTINGS"}
+# These events can store credentials in their metadata, so it's never copied.
+EVENT_TYPES_WITHOUT_METADATA = {
+    "MODIFY_ALERT_POLICIES",
+    "UPDATE_INTERNAL_ORGANIZATION_SETTINGS",
+    "CREATE_CODE_LOCATION",
+    "UPDATE_CODE_LOCATION",
+}
 AUDIT_LOG_EVENT_TYPES_MACRO = (
     Path(__file__).parents[1]
     / "dagster_open_platform_dbt/macros/audit_log_event_types_with_metadata.sql"

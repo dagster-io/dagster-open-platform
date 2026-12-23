@@ -59,8 +59,6 @@ streams:
             'DELETE_TEAM',
             'CHANGE_TEAM_MEMBERS',
             'CHANGE_TEAM_PERMISSIONS',
-            'CREATE_CODE_LOCATION',
-            'UPDATE_CODE_LOCATION',
             'DELETE_CODE_LOCATION',
             'CREATE_SERVICE_USER',
             'UPDATE_SERVICE_USER',
