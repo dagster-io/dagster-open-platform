@@ -15,13 +15,16 @@ CLOUD_PRODUCT_CONFIGS = (
 
 # Column names that usually hold credentials, which analytics doesn't need.
 CREDENTIAL_NAME = re.compile(
-    r"token|secret|passw(or)?d|^pwd$|credential|jwt|authorization|cookie|bearer|webhook_?url"
+    r"token(?!_id$)|secret|passw(or)?d|^pwd$|credential|jwt|authorization|cookie|bearer|webhook_?url"
     r"|(api|access|private|signing|encryption|ssh|client)_?key",
     re.IGNORECASE,
 )
 
 # The table a query reads from, which isn't a copied column.
 SQL_TABLE_REFERENCE = re.compile(r"\b(from|join)\s+[\w.\"]+", re.IGNORECASE)
+
+# Quoted values in an `in (...)` filter, such as event types, which aren't copied columns.
+SQL_IN_LIST = re.compile(r"\bin\s*\(\s*'[^']*'(?:\s*,\s*'[^']*')*\s*\)", re.IGNORECASE)
 
 
 @cache
@@ -48,7 +51,11 @@ def _copied_names(config: dict[str, Any] | None) -> list[str]:
     """Names a stream or defaults config lists in `select`, or uses in its `sql` query."""
     listed = [name for name in _select_names(config) if not name.startswith("-")]
     sql = (config or {}).get("sql")
-    queried = re.findall(r"\w+", SQL_TABLE_REFERENCE.sub(" ", sql)) if sql is not None else []
+    queried = (
+        re.findall(r"\w+", SQL_TABLE_REFERENCE.sub(" ", SQL_IN_LIST.sub(" in ", sql)))
+        if sql is not None
+        else []
+    )
     return listed + queried
 
 
@@ -153,6 +160,41 @@ def test_organizations_query_keeps_only_saml_marker() -> None:
     assert re.search(r"jsonb_build_object\(\s*'saml_metadata'", sql)
 
 
+# These events store credentials in their metadata, so it's never copied.
+EVENT_TYPES_WITHOUT_METADATA = {"MODIFY_ALERT_POLICIES", "UPDATE_INTERNAL_ORGANIZATION_SETTINGS"}
+AUDIT_LOG_EVENT_TYPES_MACRO = (
+    Path(__file__).parents[1]
+    / "dagster_open_platform_dbt/macros/audit_log_event_types_with_metadata.sql"
+)
+AUDIT_LOG_EVENT_TYPES_SOURCE = (
+    Path(__file__).parents[3]
+    / "dagster-cloud/python_modules/dagster-cloud-backend/dagster_cloud_backend"
+    / "storage/host_cloud/cloud_storage/audit_log.py"
+)
+
+
+def _audit_log_event_types() -> set[str]:
+    """Members of the backend's `AuditLogEventType` enum, read from its source."""
+    source = AUDIT_LOG_EVENT_TYPES_SOURCE.read_text()
+    body = source.split("class AuditLogEventType(Enum):", 1)[1]
+    body = re.split(r"\n(?=\S)", body, maxsplit=1)[0]
+    return set(re.findall(r"^\s+([A-Z_]+) = ", body, re.MULTILINE))
+
+
+def test_audit_log_query_copies_metadata_only_for_listed_event_types() -> None:
+    sql = _replication_config(CLOUD_PRODUCT_CONFIGS / "main/audit_log.yaml")["streams"][
+        "public.audit_log"
+    ]["sql"]
+    sling_event_types = set(re.findall(r"'([A-Z_]+)'", sql))
+    dbt_event_types = set(re.findall(r"'([A-Z_]+)'", AUDIT_LOG_EVENT_TYPES_MACRO.read_text()))
+
+    assert "event_metadata" in _query_columns(sql)
+    assert sling_event_types == dbt_event_types
+    assert not EVENT_TYPES_WITHOUT_METADATA & sling_event_types
+    # Every event type is either listed or left out on purpose, so a new one needs a decision.
+    assert sling_event_types | EVENT_TYPES_WITHOUT_METADATA == _audit_log_event_types()
+
+
 @pytest.mark.parametrize(
     "config_path",
     sorted(CLOUD_PRODUCT_CONFIGS.glob("*/*.yaml")),
@@ -212,6 +254,14 @@ def test_select_names(config: dict[str, Any] | None, names: list[str]) -> None:
         ({"select": "id, example_secret"}, ["id", "example_secret"]),
         ({"sql": "select id, status from public.example_tokens"}, ["select", "id", "status"]),
         (
+            {"sql": "select id from t where kind in ('CREATE_TOKEN', 'LOG_IN')"},
+            ["select", "id", "where", "kind", "in"],
+        ),
+        (
+            {"sql": "select metadata -> 'api_key' as info from t"},
+            ["select", "metadata", "api_key", "as", "info"],
+        ),
+        (
             {"sql": "select id from example join example_secrets using (id)"},
             ["select", "id", "using", "id"],
         ),
@@ -235,6 +285,7 @@ def test_copied_names(config: dict[str, Any] | None, names: list[str]) -> None:
         ("session_cookie", True),
         ("slack_webhook_url", True),
         ("ssh_key", True),
+        ("author_agent_token_id", False),
         ("oauth_provider", False),
         ("entry_key", False),
         ("asset_key", False),

@@ -9,6 +9,84 @@ defaults:
 
 streams:
   public.audit_log:
+    # Copies event_metadata only for event types whose metadata holds no credentials. A new event
+    # type's metadata stays out until someone checks it and lists it here and in the dbt macro
+    # audit_log_event_types_with_metadata.
+    sql: |
+      select
+        id,
+        event_type,
+        author_user_id,
+        author_user_id_big,
+        author_user_email,
+        author_agent_token_id,
+        case
+          when event_type in (
+            'CHANGE_USER_PERMISSIONS',
+            'REMOVE_USER_FROM_ORGANIZATION',
+            'CREATE_DEPLOYMENT',
+            'DELETE_DEPLOYMENT',
+            'CREATE_USER_TOKEN',
+            'REVOKE_USER_TOKEN',
+            'CREATE_AGENT_TOKEN',
+            'REVOKE_AGENT_TOKEN',
+            'UPDATE_AGENT_TOKEN_PERMISSIONS',
+            'CREATE_API_TOKEN',
+            'REVOKE_API_TOKEN',
+            'CREATE_SECRET',
+            'UPDATE_SECRET',
+            'DELETE_SECRET',
+            'LOG_IN',
+            'IFRAME_LOG_IN',
+            'UPDATE_SUBSCRIPTION_PLAN',
+            'UPDATE_SCHEDULE',
+            'UPDATE_SENSOR',
+            'SET_ALERT_POLICY_MUTE_UNTIL',
+            'CREATE_ORGANIZATION_SUBDOMAIN',
+            'DELETE_ORGANIZATION_SUBDOMAIN',
+            'EDIT_CUSTOMER_ID',
+            'EDIT_SALESFORCE_ACCOUNT_ID',
+            'CREATE_ENT_TRIAL',
+            'UPDATE_TRIAL_DAYS',
+            'UPDATE_SUBSCRIPTION_TYPE',
+            'PUT_REVOKE_TOKEN',
+            'SET_ACCOUNT_REVIEW',
+            'REDEPLOY_SERVERLESS_AGENT',
+            'UPDATE_AGENT_TYPE',
+            'SET_AUTO_MATERIALIZE_PAUSED',
+            'CREATE_TEAM',
+            'RENAME_TEAM',
+            'DELETE_TEAM',
+            'CHANGE_TEAM_MEMBERS',
+            'CHANGE_TEAM_PERMISSIONS',
+            'CREATE_CODE_LOCATION',
+            'UPDATE_CODE_LOCATION',
+            'DELETE_CODE_LOCATION',
+            'CREATE_SERVICE_USER',
+            'UPDATE_SERVICE_USER',
+            'DELETE_SERVICE_USER',
+            'CHANGE_SERVICE_USER_PERMISSIONS',
+            'CREATE_SERVICE_TOKEN',
+            'REVOKE_SERVICE_TOKEN',
+            'CREATE_CUSTOM_ROLE',
+            'UPDATE_CUSTOM_ROLE',
+            'DELETE_CUSTOM_ROLE',
+            'UPDATE_DEPLOYMENT_SETTINGS',
+            'UPDATE_ORGANIZATION_SETTINGS',
+            'LAUNCH_RUN',
+            'LAUNCH_BACKFILL'
+          ) then event_metadata
+        end as event_metadata,
+        create_timestamp,
+        organization_id,
+        deployment_id,
+        deployment_name,
+        branch_deployment_name,
+        ip_address,
+        user_agent
+      from public.audit_log
+      where {incremental_where_cond}
+      order by create_timestamp
     meta:
       dagster:
         asset_key: sling.cloud_product.audit_log
