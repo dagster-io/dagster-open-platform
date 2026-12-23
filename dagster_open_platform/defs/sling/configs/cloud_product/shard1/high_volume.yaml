@@ -14,6 +14,38 @@ streams:
         asset_key: sling.cloud_product_shard1.run_tags
 
   public.alert_policies:
+    # Copies only the type of each policy's notification settings. Some columns are left out on purpose.
+    sql: |
+      select
+        id,
+        uuid,
+        name,
+        case
+          when jsonb_typeof(parsed.policy) = 'object' then (
+            parsed.policy
+            || jsonb_build_object(
+              'notification_service',
+              jsonb_build_object('__class__', parsed.policy -> 'notification_service' -> '__class__')
+            )
+          )::text
+        end as serialized_alert_policy,
+        organization_id,
+        deployment_id,
+        muted_until,
+        source,
+        create_timestamp,
+        update_timestamp
+      from public.alert_policies
+      -- Python writes infinite and NaN floats as Infinity and NaN, which jsonb rejects.
+      cross join lateral (
+        select regexp_replace(serialized_alert_policy, '([:,\[]\s*)-?(Infinity|NaN)\M', '\1null', 'g') as text
+      ) as cleaned
+      -- A row that still isn't valid jsonb is copied without its policy, instead of failing the sync.
+      cross join lateral (
+        select case when pg_input_is_valid(cleaned.text, 'jsonb') then cleaned.text::jsonb end as policy
+      ) as parsed
+      where id > coalesce({incremental_value}, 0)
+      order by id
     meta:
       dagster:
         asset_key: sling.cloud_product_shard1.alert_policies

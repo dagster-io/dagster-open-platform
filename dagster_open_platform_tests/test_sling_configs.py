@@ -91,6 +91,23 @@ def test_sling_copies_only_listed_columns(stream: str, columns: list[str]) -> No
     assert config["streams"][stream]["select"] == columns
 
 
+# These queries copy only some of each stored policy, so they name their columns.
+def test_alert_policies_queries_keep_only_notification_type() -> None:
+    main, shard1 = (
+        _replication_config(CLOUD_PRODUCT_CONFIGS / f"{shard}/high_volume.yaml")["streams"][
+            "public.alert_policies"
+        ]["sql"]
+        for shard in ("main", "shard1")
+    )
+
+    assert main == shard1
+    assert not re.search(r"(select|,)\s+(\w+\.)?\*", main, re.IGNORECASE)
+    assert (
+        "jsonb_build_object('__class__', parsed.policy -> 'notification_service' -> '__class__')"
+        in main
+    )
+
+
 @pytest.mark.parametrize(
     "config_path",
     sorted(CLOUD_PRODUCT_CONFIGS.glob("*/*.yaml")),
